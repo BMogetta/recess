@@ -342,6 +342,11 @@ jobs:
 
       - name: Start test stack
         run: make up-test PREBUILT=1
+        env:
+          # Short bot pacing (5 to 10 s by default) so specs that play full
+          # games against bots stay within their timeouts.
+          BOT_MOVE_DELAY_MIN: 1200ms
+          BOT_MOVE_DELAY_MAX: 1800ms
         timeout-minutes: 10
 
       - name: Wait for the stack to be healthy

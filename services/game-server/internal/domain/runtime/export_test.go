@@ -5,6 +5,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+
+	"github.com/recess/game-server/internal/bot"
 )
 
 // BotTurnInFlight reports whether svc has a bot turn running for sessionID.
@@ -25,3 +27,7 @@ func SetBotTurnRetryDelay(t *testing.T, d time.Duration) {
 
 // BotTurnMaxRetries is how many times a failed bot turn is played again.
 const BotTurnMaxRetries = botTurnMaxRetries
+
+// The package tests play bots without pacing, so a bot against a human
+// moves at once; the pacing tests turn it on with Service.SetBotPacing.
+func init() { defaultBotPacing = bot.Pacing{} }

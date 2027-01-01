@@ -65,17 +65,6 @@ type PersonalityProfile struct {
 	// the axis.
 	TiltSensitivity float64
 
-	// Response-time envelope used by the bot-runner to pace moves so humans
-	// perceive the bot as thinking rather than reacting instantly. Total
-	// delay is drawn from [MinMoveDelay, MinMoveDelay+MoveDelayJitter] and
-	// MCTS compute time counts against it — fast MCTS fills the rest with
-	// sleep, slow MCTS submits immediately.
-	//
-	// Consumers that don't care about pacing (integrated server-side bot,
-	// benchmarks) can ignore these fields.
-	MinMoveDelay    time.Duration
-	MoveDelayJitter time.Duration
-
 	// MaxThinkTime caps how long one search may run. It is a UX limit, not
 	// a strength setting: strength comes from Iterations and
 	// Determinizations, and each cap leaves room for the profile's full
@@ -117,9 +106,6 @@ var Profiles = map[string]PersonalityProfile{
 		Temperature:     0.05,
 		Forgetting:      0.5,
 		TiltSensitivity: 0.5,
-		// Beginners hesitate — longer floor, wider jitter so rhythm varies.
-		MinMoveDelay:    900 * time.Millisecond,
-		MoveDelayJitter: 1200 * time.Millisecond,
 		MaxThinkTime:    1 * time.Second,
 	},
 	"medium": {
@@ -131,8 +117,6 @@ var Profiles = map[string]PersonalityProfile{
 		RiskAversion:     0.5,
 		Temperature:      0.03,
 		TiltSensitivity:  0.5,
-		MinMoveDelay:     1500 * time.Millisecond,
-		MoveDelayJitter:  1500 * time.Millisecond,
 		MaxThinkTime:     2 * time.Second,
 	},
 	"hard": {
@@ -145,9 +129,6 @@ var Profiles = map[string]PersonalityProfile{
 		// Plays its best move with full memory. Tilt keeps it fair: once
 		// it is losing, it strays a little more often.
 		TiltSensitivity: 0.5,
-		// "Thoughtful" feel — slower floor, comparable jitter.
-		MinMoveDelay:    2200 * time.Millisecond,
-		MoveDelayJitter: 1800 * time.Millisecond,
 		MaxThinkTime:    3 * time.Second,
 	},
 	"aggressive": {
@@ -159,11 +140,8 @@ var Profiles = map[string]PersonalityProfile{
 		RiskAversion:     0.2,
 		// Its style shows at the final move choice: among the moves
 		// within the margin of the best, it takes the attacking, risky one.
-		StyleMargin: DefaultStyleMargin,
-		// Impulsive — snap decisions, narrow jitter.
-		MinMoveDelay:    500 * time.Millisecond,
-		MoveDelayJitter: 500 * time.Millisecond,
-		MaxThinkTime:    2 * time.Second,
+		StyleMargin:  DefaultStyleMargin,
+		MaxThinkTime: 2 * time.Second,
 	},
 }
 

@@ -278,9 +278,8 @@ The owner of a casual room can seat bots with `POST /rooms/{id}/bots`
 (profile `easy`, `medium`, `hard` or `aggressive`). game-server plays them
 itself: after every move, ready, resume or turn timeout it fires the bot whose
 turn it is, which runs IS-MCTS on the full state (the adapter's Determinize
-hides what the bot may not see) and moves after a fixed 1.2 to 1.8 s pause.
-The profile's `MinMoveDelay` / `MoveDelayJitter` pacing is used by bot-runner
-only. Bots never block ready, pause, resume or rematch votes. Like humans
+hides what the bot may not see) and moves after its pacing delay (see "Bot
+pacing"). Bots never block ready, pause, resume or rematch votes. Like humans
 leaving, bots can be removed only while the room is waiting. Bots never
 own a room: when its owner leaves, ownership passes to a human, and a
 waiting room left with only bots closes.
@@ -396,6 +395,47 @@ delay, at most five times.
 The restart tests (`restart_pg_test.go` and `restart_phase_pg_test.go` in the
 runtime package) stop one service mid-game and check every kind of game on a
 fresh one.
+
+### Bot pacing
+
+When at least one human plays in the session, a bot's move lands a uniform
+random 5 to 10 s after the bot's turn starts, search time included, so
+people can follow it. When every player is a bot (bot-only sessions,
+bot-runner against bot-runner) the move goes as soon as it is decided; the
+`simulate` and `botbench` tools never go through this code. The same rule
+(`bot.Pacing` in `internal/bot/pacing.go`) applies to room bots in
+game-server and to ranked bots in bot-runner, and it runs on the server in
+the bot's own turn, never in the UI, so it never takes time from a human's
+turn.
+
+- The turn start is the first time the bot was fired for that turn (its
+  move count and the `last_move_at` that started its clock). The bots of one
+  simultaneous phase share it, since a commit changes neither, so every
+  pending bot commits 5 to 10 s after the phase opened rather than one after
+  the other. A turn played again after a failure keeps its start; a resume,
+  which moves `last_move_at`, starts it again.
+- The wait never runs into the bot's own turn timer: the move lands at least
+  2 s (`bot.PacingDeadlineMargin`) before the deadline, `last_move_at` plus
+  `turn_timeout_secs`. With the shortest turn a game allows (10 s) a draw
+  above 8 s is cut to 8 s; after a resume, which leaves 40% of the turn, the
+  cut is sharper.
+- The wait holds no lock and no transaction, only the session's in-memory
+  bot turn guard (`botTurns`), so other sessions' bots go on; each bot turn
+  is its own goroutine, one per session at a time. A turn timer that fires,
+  a pause, or the game ending during the wait drops the move (the stale turn
+  check on the move count, or the finished or suspended session).
+- game-server asks the store whether any room player is human; bot-runner
+  reads the room's players (`GET /rooms/{id}`, `is_bot`) once per game. A
+  failed lookup paces as if a human played.
+
+| Variable | Consumer | Purpose |
+|----------|----------|---------|
+| `BOT_MOVE_DELAY_MIN` | game-server, bot-runner | Shortest paced move (Go duration, default `5s`) |
+| `BOT_MOVE_DELAY_MAX` | game-server, bot-runner | Longest paced move (Go duration, default `10s`) |
+
+`make up-test` keeps the defaults; the E2E workflow starts it with `1200ms`
+and `1800ms` so specs that play full games against bots stay within their
+timeouts (running them locally: `docs/testing.md`).
 
 ### Bot profiles
 
@@ -657,6 +697,8 @@ How bot-runner plays an activation:
   timeout) leaves the queue and returns the bot to `bot:available`.
 - A failed turn is retried three times, then left to the turn timer; the bot
   keeps playing the next turns instead of abandoning the game.
+- Against a human it paces its moves 5 to 10 s, against another bot not at
+  all (see "Bot pacing"); it reads the room's players once per game.
 - In a simultaneous phase it commits once while it is pending (the `phase`
   field of the session and of move events, or a `simultaneous_commit`
   event), and a 409 on a commit ends its attempts for that phase unless the

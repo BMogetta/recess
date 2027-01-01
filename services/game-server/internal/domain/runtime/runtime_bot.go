@@ -17,16 +17,6 @@ import (
 	"github.com/recess/game-server/internal/domain/engine"
 	"github.com/recess/game-server/internal/platform/store"
 	"github.com/recess/game-server/internal/platform/ws"
-	"github.com/recess/shared/platform/randutil"
-)
-
-// Minimum total time between the bot being fired and its move being applied.
-// MCTS on trivial states finishes in single-digit ms, which produces an
-// unplayable "instant response" experience. Padding to a floor + jitter gives
-// humans time to see the previous move's animation and read the board.
-const (
-	botMinMoveDelay    = 1200 * time.Millisecond
-	botMoveDelayJitter = 600 * time.Millisecond
 )
 
 // botTurnTimeout bounds one bot turn. Search has its own think limit; this
@@ -163,10 +153,69 @@ type botTurns struct {
 	mu sync.Mutex
 	// inFlight maps a session to whether a wake arrived during its turn.
 	inFlight map[uuid.UUID]bool
+	// starts holds when this process first played the current bot turn of
+	// each session, see start.
+	starts map[uuid.UUID]botTurnStart
+	// pacing is how long a bot takes over a move when a human plays in the
+	// session (SetBotPacing).
+	pacing bot.Pacing
 }
 
+// botTurnStart is when a turn, identified by its move count and the
+// last_move_at that started its clock, was first played by a bot here.
+type botTurnStart struct {
+	moveCount  int
+	lastMoveAt time.Time
+	at         time.Time
+}
+
+// Turn starts are pruned once the map holds maxBotTurnStarts entries: those
+// older than botTurnStartTTL go. A pruned turn still in play only starts its
+// pacing again.
+// defaultBotPacing is the pacing of a new Service. A variable so the
+// package tests can play bots without it.
+var defaultBotPacing = bot.DefaultPacing
+
+const (
+	maxBotTurnStarts = 1024
+	botTurnStartTTL  = 15 * time.Minute
+)
+
 func newBotTurns() *botTurns {
-	return &botTurns{inFlight: make(map[uuid.UUID]bool)}
+	return &botTurns{
+		inFlight: make(map[uuid.UUID]bool),
+		starts:   make(map[uuid.UUID]botTurnStart),
+		pacing:   defaultBotPacing,
+	}
+}
+
+// start returns when session's current bot turn began: the first time this
+// process played a bot in it, now if never. Keying the turn on move count and
+// last_move_at gives the bots of one simultaneous phase (a commit changes
+// neither) one shared start, keeps the start of a turn played again after a
+// failure, and starts the turn over after a resume, which moves
+// last_move_at.
+func (t *botTurns) start(session store.GameSession, now time.Time) time.Time {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if s, ok := t.starts[session.ID]; ok && s.moveCount == session.MoveCount && s.lastMoveAt.Equal(session.LastMoveAt) {
+		return s.at
+	}
+	if len(t.starts) >= maxBotTurnStarts {
+		for id, s := range t.starts {
+			if now.Sub(s.at) > botTurnStartTTL {
+				delete(t.starts, id)
+			}
+		}
+	}
+	t.starts[session.ID] = botTurnStart{moveCount: session.MoveCount, lastMoveAt: session.LastMoveAt, at: now}
+	return now
+}
+
+func (t *botTurns) pace() bot.Pacing {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.pacing
 }
 
 // claim marks a bot turn in flight for sessionID. It returns false, and
@@ -217,6 +266,71 @@ func (svc *Service) botRow(ctx context.Context, playerID uuid.UUID) (store.Playe
 		return store.Player{}, false
 	}
 	return p, true
+}
+
+// SetBotPacing sets how long a bot takes over a move when a human plays in
+// its session (bot.DefaultPacing until set). The zero Pacing turns pacing
+// off.
+func (svc *Service) SetBotPacing(p bot.Pacing) {
+	svc.botTurns.mu.Lock()
+	defer svc.botTurns.mu.Unlock()
+	svc.botTurns.pacing = p
+}
+
+// humanSeated reports whether a human plays in roomID. A failed lookup counts
+// as a human: pacing a game of bots costs seconds, while an unpaced bot is
+// what a person at the table must not get.
+func (svc *Service) humanSeated(ctx context.Context, roomID uuid.UUID) bool {
+	players, err := svc.store.ListRoomPlayers(ctx, roomID)
+	if err != nil {
+		slog.WarnContext(ctx, "bot: list room players for pacing failed", "room_id", roomID, "error", err)
+		return true
+	}
+	for _, p := range players {
+		if !svc.isBot(ctx, p.PlayerID) {
+			return true
+		}
+	}
+	return false
+}
+
+// botMoveWait is how long the bot on the move in session holds a move it
+// decided now: the rest of a random pacing delay counted from the turn's
+// start when a human plays in the session, nothing otherwise. The move still
+// lands bot.PacingDeadlineMargin before the turn deadline, so pacing never
+// costs the bot its turn.
+func (svc *Service) botMoveWait(ctx context.Context, session store.GameSession, turnStart time.Time) time.Duration {
+	pacing := svc.botTurns.pace()
+	if pacing.Max <= 0 {
+		return 0
+	}
+	delay := pacing.Delay(svc.humanSeated(ctx, session.RoomID))
+	if delay <= 0 {
+		return 0
+	}
+	return bot.PaceWait(turnStart, delay, turnDeadline(session), time.Now())
+}
+
+// turnDeadline is when session's turn timer runs out, the zero time when it
+// has none. The timer handler measures it the same way (isStaleTurnTimeout).
+func turnDeadline(session store.GameSession) time.Time {
+	if session.TurnTimeoutSecs == nil || *session.TurnTimeoutSecs <= 0 {
+		return time.Time{}
+	}
+	return session.LastMoveAt.Add(time.Duration(*session.TurnTimeoutSecs) * time.Second)
+}
+
+// sleepCtx blocks for d or until ctx is done and returns ctx.Err() in the
+// second case.
+func sleepCtx(ctx context.Context, d time.Duration) error {
+	t := time.NewTimer(d)
+	defer t.Stop()
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-t.C:
+		return nil
+	}
 }
 
 // RegisterBot adds a BotPlayer to the runtime registry without a room, so
@@ -479,8 +593,8 @@ func (svc *Service) playBotTurn(botCtx context.Context, hub *ws.Hub, sessionID, 
 	// timeout, another replica's bot turn) never receives this move, even
 	// when the turn has come back to the bot.
 	thinkTurn := session.MoveCount
+	turnStart := svc.botTurns.start(session, time.Now())
 
-	startedAt := time.Now()
 	// A room bot plays every rematch of its room: tilt starts calm in each.
 	bp.BindSession(sessionID.String())
 	payload, err := bp.DecideMove(botCtx, state)
@@ -492,12 +606,14 @@ func (svc *Service) playBotTurn(botCtx context.Context, hub *ws.Hub, sessionID, 
 		return uuid.Nil, false, false, true
 	}
 
-	// Pace the bot to at least botMinMoveDelay + random jitter so humans
-	// can perceive each move. DecideMove time counts against the budget.
-	jitter, _ := randutil.Intn(int(botMoveDelayJitter.Milliseconds()))
-	target := botMinMoveDelay + time.Duration(jitter)*time.Millisecond
-	if elapsed := time.Since(startedAt); elapsed < target {
-		time.Sleep(target - elapsed)
+	// With a human at the table the move waits out its pacing delay, in the
+	// bot's own turn. The wait holds no lock, only this session's botTurns
+	// entry, so other sessions' bots go on. The search time counts inside it.
+	if wait := svc.botMoveWait(botCtx, session, turnStart); wait > 0 {
+		if err := sleepCtx(botCtx, wait); err != nil {
+			slog.WarnContext(botCtx, "bot: turn timed out while pacing", "session_id", sessionID, "player_id", bp.ID)
+			return uuid.Nil, false, false, true
+		}
 	}
 
 	result, err := svc.applyMove(botCtx, sessionID, bp.ID, payload, applyOpts{expectedMoveCount: &thinkTurn})
@@ -505,14 +621,19 @@ func (svc *Service) playBotTurn(botCtx context.Context, hub *ws.Hub, sessionID, 
 		slog.InfoContext(botCtx, "bot: turn ended while thinking, move dropped", "session_id", sessionID, "player_id", bp.ID, "think_move_count", thinkTurn)
 		return uuid.Nil, false, false, false
 	}
+	if errors.Is(err, ErrGameOver) || errors.Is(err, ErrSuspended) || errors.Is(err, ErrSessionNotFound) || errors.Is(err, store.ErrSessionFinished) {
+		// The game ended or paused while the bot thought or paced: a normal
+		// race, not a failure. A resume wakes the bot again.
+		slog.InfoContext(botCtx, "bot: session ended or paused before the move, move dropped", "session_id", sessionID, "player_id", bp.ID, "error", err)
+		return uuid.Nil, false, false, false
+	}
 	if errors.Is(err, ErrAlreadyCommitted) {
 		// Another replica's turn for this bot committed first.
 		return uuid.Nil, false, false, false
 	}
 	if err != nil {
-		// ErrGameOver and ErrSessionNotFound are normal races (the game
-		// ended between DecideMove and ApplyMove), not bugs. A refused move
-		// is retried too: the bot decides again, and the retries are bounded.
+		// A refused move is retried too: the bot decides again, and the
+		// retries are bounded.
 		slog.ErrorContext(botCtx, "bot: apply move failed", "session_id", sessionID, "player_id", bp.ID, "error", err)
 		retryable := retryableMoveError(err) || errors.Is(err, ErrInvalidMove)
 		return uuid.Nil, false, false, retryable

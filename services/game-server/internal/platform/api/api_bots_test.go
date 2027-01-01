@@ -12,6 +12,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/recess/game-server/games/tictactoe"
+	"github.com/recess/game-server/internal/bot"
 	"github.com/recess/game-server/internal/bot/strength"
 	"github.com/recess/game-server/internal/domain/engine"
 	"github.com/recess/game-server/internal/domain/lobby"
@@ -547,6 +548,7 @@ func TestVoteResume_WakesBotOnItsTurn(t *testing.T) {
 	s := newFakeStore()
 	reg := newFakeRegistry(&tictactoe.TicTacToe{})
 	rt := runtime.New(s, reg, nil, nil, nil)
+	rt.SetBotPacing(bot.Pacing{}) // the bot plays a human here: no 5 to 10 s wait in a test
 	router := api.NewRouter(lobby.New(s, reg), rt, s, nil, nil, nil, nil, nil, nil)
 	ctx := context.Background()
 	owner, _ := s.CreatePlayer(ctx, "alice")
@@ -603,6 +605,7 @@ func TestRematch_BotFirstWaitsForReady(t *testing.T) {
 	s := newFakeStore()
 	reg := newFakeRegistry(&tictactoe.TicTacToe{})
 	rt := runtime.New(s, reg, nil, nil, nil)
+	rt.SetBotPacing(bot.Pacing{}) // the bot plays a human here: no 5 to 10 s wait in a test
 	router := api.NewRouter(lobby.New(s, reg), rt, s, nil, nil, nil, nil, nil, nil)
 	ctx := context.Background()
 	owner, _ := s.CreatePlayer(ctx, "alice")

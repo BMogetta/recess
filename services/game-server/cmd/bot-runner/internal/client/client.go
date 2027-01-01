@@ -274,6 +274,32 @@ func (c *Client) GetSession(ctx context.Context, sessionID string) ([]byte, erro
 	return buf.Bytes(), nil
 }
 
+// RoomPlayer is the subset of a room's player (GET /rooms/{roomID}) the bot
+// reads.
+type RoomPlayer struct {
+	ID    string `json:"id"`
+	IsBot bool   `json:"is_bot"`
+}
+
+// GetRoomPlayers returns the players seated in roomID.
+func (c *Client) GetRoomPlayers(ctx context.Context, roomID string) ([]RoomPlayer, error) {
+	resp, err := c.do(ctx, http.MethodGet, "/api/v1/rooms/"+roomID, nil)
+	if err != nil {
+		return nil, fmt.Errorf("get room: %w", err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("get room: status %d", resp.StatusCode)
+	}
+	var view struct {
+		Players []RoomPlayer `json:"players"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&view); err != nil {
+		return nil, fmt.Errorf("get room: decode: %w", err)
+	}
+	return view.Players, nil
+}
+
 // DialPlayerWS opens a WebSocket to the player channel
 // (/ws/players/{playerID}). Queue and match events arrive here.
 func (c *Client) DialPlayerWS(ctx context.Context) (*websocket.Conn, error) {

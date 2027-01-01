@@ -220,6 +220,8 @@ services:
       - TEST_MODE=${TEST_MODE:-false}
       - ALLOW_DEBUG_SCENARIOS=${ALLOW_DEBUG_SCENARIOS:-false}
       - SOLO_IDLE_EXPIRY=${SOLO_IDLE_EXPIRY:-24h}
+      - BOT_MOVE_DELAY_MIN=${BOT_MOVE_DELAY_MIN:-5s}
+      - BOT_MOVE_DELAY_MAX=${BOT_MOVE_DELAY_MAX:-10s}
       - GRPC_ADDR=:9080
     depends_on:
       postgres:

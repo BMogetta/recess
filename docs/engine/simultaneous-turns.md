@@ -159,6 +159,13 @@ another replica's bot is refused by the primary key.
 
 Bots see the server state, which never contains other players' commits.
 
+With a human in the session each bot commit is paced like a turn-based move
+(see "Bot pacing" in `docs/architecture.md`). The phase's bots share one turn
+start, the phase's move count and `last_move_at`, which commits do not
+change, so each commit lands 5 to 10 s after the phase opened even though
+the bots play one at a time, and never later than 2 s before the phase
+deadline.
+
 After a restart, `ResumeBotTurns` (startup) wakes the bots of every casual
 session that seats one: in a phase it fires the bots without a commit for
 the current phase id, so a bot that committed before the restart does not

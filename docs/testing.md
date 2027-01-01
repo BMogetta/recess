@@ -22,7 +22,7 @@ Recess has three test layers. Each answers a different question:
 Typical workflow after a backend change:
 
 ```
-make up-test && make seed-test   # once per session
+make up-test BOT_MOVE_DELAY_MIN=1200ms BOT_MOVE_DELAY_MAX=1800ms && make seed-test   # once per session
 make smoke-test                  # fast: did I break an endpoint?
 make test-one NAME="the flow"    # targeted: does the UI still work?
 make test                        # full suite before merge
@@ -654,6 +654,14 @@ For those, use the full E2E suite.
 make up-test       # starts all services with TEST_MODE=true (HTTPS on 127.0.0.1:58443, not host 443)
 make seed-test     # creates 30 test players -> frontend/tests/e2e/.players.json
 ```
+
+`make up-test` keeps the normal bot pacing: against a human a bot moves 5 to
+10 s into its turn (see "Bot pacing" in `docs/architecture.md`), which is
+what a play-test should feel like but makes the specs that play full games
+against bots (`bot.spec.ts`, `bureaucracy.spec.ts`,
+`containment-protocol.spec.ts`) run into their timeouts. To run the e2e
+suite, start the stack with the short range the E2E workflow uses:
+`make up-test BOT_MOVE_DELAY_MIN=1200ms BOT_MOVE_DELAY_MAX=1800ms`.
 
 To rebuild only what changed while the stack keeps running, name the
 services: `make up-test SERVICES="frontend user-service"`. It recreates just

@@ -16,7 +16,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"math/rand/v2"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -216,6 +215,26 @@ type Runner struct {
 	// during the current game, or noCommit. A bot plays one game at a time
 	// on one goroutine (playGame), which resets it.
 	committedPhase int
+
+	// pacing is how long the bot takes over a move when a human plays in
+	// the game (botpkg.LoadPacing; the zero value turns it off).
+	pacing botpkg.Pacing
+	// humanAtTable is whether a human plays in the current game, read from
+	// the room when the game starts (tableHasHuman).
+	humanAtTable bool
+	// turn is the last turn the bot played and when it first saw it, so a
+	// turn played again after a failure keeps its pacing start.
+	turn turnClock
+	// sleep holds a paced move; sleepCtx outside tests.
+	sleep func(ctx context.Context, d time.Duration) error
+}
+
+// turnClock is when the bot first saw a turn, identified by the session's
+// move count and the last_move_at that started the turn's clock.
+type turnClock struct {
+	moveCount  int
+	lastMoveAt time.Time
+	seenAt     time.Time
 }
 
 // New builds a Runner.
@@ -251,6 +270,8 @@ func New(
 			Search:  mcts.Search,
 		},
 		committedPhase: noCommit,
+		pacing:         botpkg.LoadPacing(),
+		sleep:          sleepCtx,
 	}, nil
 }
 
@@ -663,6 +684,9 @@ func (r *Runner) playGame(ctx context.Context, roomWS *websocket.Conn, roomID, s
 		}
 	}
 
+	// The seats do not change during a ranked game: read them once.
+	r.humanAtTable = r.tableHasHuman(ctx, roomID, log)
+
 	// Initial state — needed because game_ready payload omits state, and if
 	// the bot is on turn right now nothing else will nudge us to act.
 	// A bot that joins or reconnects mid-phase sees its own_move here and
@@ -896,6 +920,7 @@ func (r *Runner) playTurn(ctx context.Context, sessionID string, hintState engin
 // move races our event read — using it to decide what move to send risks
 // a "not your turn" 400 because the server already advanced.
 func (r *Runner) takeTurn(ctx context.Context, sessionID string, hintState engine.GameState, log *slog.Logger) error {
+	seenAt := time.Now()
 	fresh, err := r.fetchState(ctx, sessionID)
 	if err != nil {
 		return fmt.Errorf("refresh state: %w", err)
@@ -916,10 +941,11 @@ func (r *Runner) takeTurn(ctx context.Context, sessionID string, hintState engin
 		return nil
 	}
 
+	turnStart := r.turnStart(fresh, seenAt)
+
 	searchCtx, cancel := context.WithTimeout(ctx, r.bot.Config.MaxThinkTime+2*time.Second)
 	defer cancel()
 
-	startedAt := time.Now()
 	// The runner plays many matches with one bot: tilt starts calm in each.
 	r.bot.BindSession(sessionID)
 	payload, err := r.bot.DecideMove(searchCtx, fresh.State)
@@ -931,16 +957,11 @@ func (r *Runner) takeTurn(ctx context.Context, sessionID string, hintState engin
 		return fmt.Errorf("decide move: %w", err)
 	}
 
-	// Profile-based pacing: if MCTS finished before the "thinking" floor,
-	// sleep out the remainder so humans perceive a deliberate move. MCTS
-	// time counts against the budget — slow profiles with short searches
-	// get sleep, strong profiles with long searches submit as soon as they
-	// decide. Zero MinMoveDelay disables pacing.
-	if target := pickThinkTime(r.bot.Config.Personality); target > 0 {
-		if remaining := target - time.Since(startedAt); remaining > 0 {
-			if err := sleepCtx(ctx, remaining); err != nil {
-				return err
-			}
+	// Against a human the move waits out its pacing delay, search time
+	// included; against bots it goes at once.
+	if wait := r.moveWait(fresh, turnStart, time.Now()); wait > 0 {
+		if err := r.sleep(ctx, wait); err != nil {
+			return err
 		}
 	}
 
@@ -971,17 +992,51 @@ func (r *Runner) takeTurn(ctx context.Context, sessionID string, hintState engin
 	return nil
 }
 
-// pickThinkTime returns a random duration in
-// [MinMoveDelay, MinMoveDelay+MoveDelayJitter) or 0 if pacing is disabled
-// for the profile.
-func pickThinkTime(p botpkg.PersonalityProfile) time.Duration {
-	if p.MinMoveDelay <= 0 {
+// tableHasHuman reports whether a human plays in roomID. It asks only when
+// pacing is on. A failed lookup counts as a human: pacing a game of bots
+// costs seconds, while an unpaced bot is what a person must not get.
+func (r *Runner) tableHasHuman(ctx context.Context, roomID string, log *slog.Logger) bool {
+	if r.pacing.Max <= 0 {
+		return false
+	}
+	players, err := r.client.GetRoomPlayers(ctx, roomID)
+	if err != nil {
+		log.WarnContext(ctx, "room players lookup failed, pacing as against a human", "error", logsafe.Err(err))
+		return true
+	}
+	for _, p := range players {
+		if !p.IsBot {
+			return true
+		}
+	}
+	return false
+}
+
+// turnStart returns when the bot first saw the turn of view, seenAt if this
+// is the first time.
+func (r *Runner) turnStart(view sessionView, seenAt time.Time) time.Time {
+	s := view.Session
+	if r.turn.moveCount == s.MoveCount && r.turn.lastMoveAt.Equal(s.LastMoveAt) && !r.turn.seenAt.IsZero() {
+		return r.turn.seenAt
+	}
+	r.turn = turnClock{moveCount: s.MoveCount, lastMoveAt: s.LastMoveAt, seenAt: seenAt}
+	return seenAt
+}
+
+// moveWait is how long to hold a move decided at now in the turn of view
+// that started at turnStart: the rest of a random pacing delay when a human
+// plays, capped so the move lands botpkg.PacingDeadlineMargin before the
+// turn deadline; zero against bots.
+func (r *Runner) moveWait(view sessionView, turnStart, now time.Time) time.Duration {
+	delay := r.pacing.Delay(r.humanAtTable)
+	if delay <= 0 {
 		return 0
 	}
-	if p.MoveDelayJitter <= 0 {
-		return p.MinMoveDelay
+	var deadline time.Time
+	if t := view.Session.TurnTimeoutSecs; t != nil && *t > 0 {
+		deadline = view.Session.LastMoveAt.Add(time.Duration(*t) * time.Second)
 	}
-	return p.MinMoveDelay + time.Duration(rand.Int64N(int64(p.MoveDelayJitter)))
+	return botpkg.PaceWait(turnStart, delay, deadline, now)
 }
 
 // sleepCtx blocks for d or until ctx is cancelled, whichever comes first.
