@@ -168,16 +168,19 @@ export const Route = createRootRoute({
     const { connectGateway } = useSocketStore.getState()
     const { hydrateSettings, setSettings } = useSettingsStore.getState()
 
-    // Retries transient failures, so an auth-service or network blip on
-    // load keeps the player signed in; null means there is no session.
-    const p = await loadSessionPlayer()
-    if (!p) {
-      // Child routes with requireAuth redirect to /login. A signing outage
-      // (503 signing_unavailable) lands here too: the login page explains it
-      // and returns to the app once a background retry works.
+    const boot = await loadSessionPlayer()
+    if (boot.status === 'signed_out') {
       setPlayer(null)
       return
     }
+    if (boot.status === 'unavailable') {
+      // auth-service could not answer: a player already signed in stays
+      // signed in. On a first load there is nobody yet, so child routes with
+      // requireAuth redirect to /login, which explains the outage and returns
+      // to the app once the background refresh works.
+      return
+    }
+    const p = boot.player
 
     // Until this player's server settings arrive, show the ones cached for
     // this player on this device, or the defaults: never another player's.
@@ -203,7 +206,7 @@ export const Route = createRootRoute({
       .catch(() => {})
   },
 
-  // Shown while beforeLoad is awaiting auth.me(), retries included.
+  // Shown while beforeLoad is awaiting auth.me().
   pendingComponent: Splash,
   pendingMs: 0,
 
