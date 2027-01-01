@@ -443,3 +443,33 @@ func TestDecode_ReadsEveryVersion(t *testing.T) {
 		t.Error("a newer schema version was accepted")
 	}
 }
+
+// A valid panel resolves, and the runner's schedule plays only the pairs
+// with a panel member, found by name among the resolved configurations.
+func TestRunnerJobs_PlaysOnlyThePanelPairs(t *testing.T) {
+	g := lookup(t, "tictactoe")
+	cfg, err := bench.ParseConfig([]byte(`{"deals": 1, "seed": 1, "panel": ["greedy", "b"],
+		"configurations": [{"name": "a", "profile": "easy"}, {"name": "b", "profile": "easy"}, {"name": "c", "profile": "easy"}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfgs, err := bench.Resolve(g, cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// random, greedy, a, b, c: greedy is 1 and b is 3; an unknown name is skipped.
+	if got := bench.PanelIndices(cfgs, []string{"greedy", "b", "nope"}); !slices.Equal(got, []int{1, 3}) {
+		t.Errorf("PanelIndices = %v, want [1 3]", got)
+	}
+	r := bench.Runner{Game: g, Config: cfg, Configurations: cfgs}
+	jobs := r.Jobs()
+	// Of the 10 pairs of 5 configurations, random-a, random-c and a-c lack a panel member.
+	if len(jobs) != (10-3)*2 {
+		t.Fatalf("%d jobs, want 14", len(jobs))
+	}
+	for _, j := range jobs {
+		if !slices.Contains(j.Seats, 1) && !slices.Contains(j.Seats, 3) {
+			t.Errorf("pair without a panel member: %+v", j)
+		}
+	}
+}
