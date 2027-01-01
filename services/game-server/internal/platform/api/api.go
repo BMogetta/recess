@@ -45,10 +45,12 @@ func NewRouter(
 ) http.Handler {
 	r := chi.NewRouter()
 
-	r.Use(middleware.Logger)
 	r.Use(sharedmw.Recoverer)
 	r.Use(middleware.RequestID)
 	r.Use(sharedmw.Tracing("game-server", func(req *http.Request) string {
+		return chi.RouteContext(req.Context()).RoutePattern()
+	}))
+	r.Use(sharedmw.RequestLog(func(req *http.Request) string {
 		return chi.RouteContext(req.Context()).RoutePattern()
 	}))
 	r.Use(metricsMiddleware)

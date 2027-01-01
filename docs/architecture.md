@@ -150,6 +150,30 @@ router right after the panic recoverer:
   slog variants (`slog.InfoContext(ctx, ...)`), so the line carries
   `trace_id` and `span_id`; `sloglint` in `.golangci.yml` enforces it
   outside tests.
+- `sharedmw.RequestLog` (`shared/middleware/request_log.go`), mounted right
+  after `Tracing` on every service's root router, logs one `http request`
+  line per finished request through `slog.Log(ctx, ...)`: `method`, `route`
+  (the pattern, never the raw path), `status`, `bytes` and `duration_ms`, at
+  `error` for 5xx and `info` otherwise. The line carries `trace_id` and
+  `span_id`, so in Grafana a player's requests are a LogQL query per service
+  (`{service_name="game-server"} | msg="http request"`) that links to the
+  trace. `/healthz`, `/readyz` and `/metrics` are skipped; a WebSocket upgrade
+  is logged when the connection ends, with status 101. It replaces chi's
+  stdout-only logger, which game-server used.
+
+#### Which container logs are in Loki
+
+Locally nothing scrapes container stdout: Loki holds only what is sent over
+OTLP to the collector.
+
+| In Loki | Not in Loki (`docker logs <container>`) |
+|---------|------------------------------------------|
+| The eight Go services (slog and request lines) | Postgres, PgBouncer, Valkey |
+| The frontend (browser telemetry, `recess-frontend`) | Unleash, Grafana, Loki, Tempo, Prometheus, collector |
+| Traefik's access log (`service_name=traefik`, through `--accesslog.otlp`, which needs `--experimental.otlplogs` in Traefik 3.6) | Traefik's own diagnostic log (its JSON access log still goes to stdout as well) |
+
+Shipping those would need a log-shipping container or the Docker logging
+driver; the cluster has its own shipping (recess-deploy).
 
 #### Grafana dashboards
 
