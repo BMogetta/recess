@@ -134,7 +134,7 @@ function RootComponent() {
               <BroadcastBanners />
             </div>
             {player && <AppHeader onLogout={handleLogout} />}
-            <div className='app-main'>
+            <div className='app-main' data-friends-clear={player ? '' : undefined}>
               <Outlet />
             </div>
           </div>

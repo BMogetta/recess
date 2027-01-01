@@ -183,11 +183,16 @@ curl -sI -H "Authorization: Bearer $TOKEN" \
 
 On first startup, PostgreSQL runs everything in `shared/db/migrations/` (mounted as `/docker-entrypoint-initdb.d`) in alphabetical order:
 
-1. `000_init-databases.sh` -- creates `recess` and `unleash` users + `unleash` database
-2. `001_initial.sql` through `006_*.sql` -- schema migrations
-3. `999_seed.sql` -- test seed data (only meaningful in test mode)
+1. `000_init-databases.sh` -- creates the `unleash` user and database (`recess` comes from `POSTGRES_DB`)
+2. `001_*.up.sql` onwards -- schema migrations
+3. `997_record_migrations.sh` -- records the newest applied version in `schema_migrations`, golang-migrate's table
+4. `998_grant_permissions.sh` -- creates the service login roles
+5. `999_apply_dev_seed.sh` -- test seed data (only with `TEST_MODE=true`)
 
-This only runs once. To re-initialize: `make reset` (wipes all volumes).
+This only runs once, on an empty volume. Two ways to bring the database up to date afterwards:
+
+- `make migrate` applies the migrations added since the volume was created, keeping your data. It builds the `recess-db-migrate` image (the one the cluster's migrations Job runs) and runs it against the running `postgres` container as the superuser, like the init scripts. It is safe to run twice. A volume created before `997_record_migrations.sh` has the schema but no history: the script finds its version by applying the migrations one at a time to a throwaway Postgres and comparing schemas, marks that version as applied and then runs `migrate up`. Some migrations change no schema, so a schema can match several versions (for example 035 and 036): the script then lists them and stops, and you rerun with `BASELINE=<version>` (the version the database is at). No match stops it too. It refuses a stack started with `ENV=production` unless `CONFIRM_PRODUCTION=1`, exits with instructions on a dirty or empty `schema_migrations`, and prints the target, current version and versions to apply before changing anything.
+- `make reset` wipes all volumes and starts over. Use it when the volume predates a change to the init scripts themselves (new roles, a new Postgres major) or when `make migrate` cannot place the schema.
 
 ## Production Profile
 
@@ -196,6 +201,12 @@ When running with `--profile production`:
 - **PgBouncer** -- connection pooler sitting between services and Postgres. Set `DB_HOST=pgbouncer` in `.env` to route through it (200 max connections, pool size 20). It logs in as the superuser only to look up each service role's password (`auth_user`); every service still reaches Postgres as its own role.
 - **pg-backup** -- daily automated Postgres backups, taken as the superuser that owns the schema. Retention: 14 days, 4 weeks, 6 months.
 - **cloudflared** -- Cloudflare Tunnel connector. Egress-only (outbound 443 to Cloudflare) so the host never needs an open port or public IP. Configure the tunnel in the Cloudflare dashboard to route the public hostname to `http://traefik:80`. The container resolves `traefik` over `proxy_network`, the only network it joins, so a compromised tunnel cannot reach the app or data networks. Set `CLOUDFLARE_TUNNEL_TOKEN` in `.env`; `make up-prod` fails fast if the token is empty.
+
+### Published ports and hosts
+
+Every host port the compose files publish is bound to loopback. Traefik's ports 80 and 443 default to `127.0.0.1` (`TRAEFIK_HTTP_BIND` and `TRAEFIK_HTTPS_BIND` take an `address:port`, for example `0.0.0.0:80`, for anyone who publishes them on purpose; `make up-test` sets the HTTPS one to `127.0.0.1:58443`). The tunnel needs none of them: cloudflared reaches Traefik over `proxy_network`, so with the defaults nothing on the LAN can reach the app around Cloudflare. The dev-only Traefik dashboard, Postgres, Valkey, Grafana, Alertmanager and the auth-service debug port are loopback too. `make check-compose-ports` (part of `make lint` and the CI "Validate Compose" job) resolves every compose file set with all profiles and fails on a published port without `127.0.0.1` or `::1`.
+
+`infra/traefik/config/unleash.yml` is a file-provider template rendered with Traefik's environment (`ENV`, `UNLEASH_HOST`, set on the traefik service). With `ENV=production` it routes only `UNLEASH_HOST`; in any other environment it also routes `unleash.localhost`, which the E2E flag specs use. The `/flags` frontend API route is on every host in both.
 
 ### Bringing up production
 

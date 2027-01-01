@@ -589,6 +589,10 @@ For each game scenario it asserts:
 (`/dev/preview?page=room`): at desktop, laptop, tablet and phone sizes the
 room ends above the floating Friends button, and no seat or action shows under
 the button with the room scrolled to its top, middle and end.
+`tests/fit/friends-button.spec.ts` does the same for the pages that scroll the
+document (lobby, profile, admin) at five sizes: at the end of the scroll no
+interactive element or text is under the button, and with the friends entry in
+the header nothing is reserved.
 
 Set `FIT_PORT` to use a port other than 3417. CI runs the suite in the
 `Frontend fit (N/3)` jobs, three Playwright shards, against a development

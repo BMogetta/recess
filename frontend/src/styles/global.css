@@ -708,6 +708,16 @@
     2px +
     max(16px, var(--text-xs) * var(--line-height-base))
   );
+  /* Bottom strip the app shell keeps empty under the page content so the
+     floating button never covers it: the offset, the height and a gap. It is
+     zero with the friends entry in the header (no floating button). The
+     safe-area inset is not added: #root already pads by it, so the strip
+     starts above the inset the button is offset by. */
+  --friends-clear: calc(var(--friends-btn-offset) + var(--friends-btn-height) + var(--space-3));
+}
+
+:root[data-friends-entry="header"] {
+  --friends-clear: 0px;
 }
 
 @media (max-width: 768px) {
@@ -910,6 +920,17 @@ body::before {
   display: flex;
   flex-direction: column;
   min-height: 0;
+}
+
+/* Every page ends above the floating Friends button (signed-in players only,
+   who have it) instead of scrolling under it. The game table has its own
+   layout and the button floats over its felt. */
+.app-main[data-friends-clear] {
+  padding-bottom: var(--friends-clear);
+}
+
+.app-shell:has([data-game-page] [data-game-table]) .app-main[data-friends-clear] {
+  padding-bottom: 0;
 }
 
 a {

@@ -117,6 +117,14 @@ docker run -d --name "$COMPOSE" --network "$NET" \
   "$PG_IMAGE" >/dev/null
 wait_ready "$COMPOSE"
 echo "initdb scripts applied"
+# 997_record_migrations.sh must have recorded the newest version, as the
+# migrator does on the production path.
+state=$(psql_super "$COMPOSE" -A -t -c "SELECT version || ':' || dirty FROM schema_migrations")
+if [ "$state" != "$expected_version:false" ]; then
+  echo "ERROR: compose path schema_migrations is '$state', expected '$expected_version:false'" >&2
+  exit 1
+fi
+echo "initdb recorded schema_migrations at version $expected_version"
 
 echo "==> Service login roles (docker-compose)"
 for pair in game_server:svc_game auth_service:svc_auth user_service:svc_user \

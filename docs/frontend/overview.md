@@ -244,14 +244,19 @@ at once and closes an open panel, since its anchor is gone. At 640px and
 below, header placement tightens the header icon gaps and visually hides the
 RECESS wordmark so the row still fits a 320px phone.
 
-The room page keeps clear of the floating button: it scrolls inside the app
-shell (`.app-shell:has([data-room-page])` fits the shell to the viewport) and
-ends above a strip reserved for the button (`--room-friends-clear` in
-`Room.module.css`, derived from the `--friends-btn-offset` and
-`--friends-btn-height` tokens in `global.css` that the button itself uses), so
-seats and actions never pass under it. With `friends_entry` set to `header`
-(`data-friends-entry="header"` on `<html>`) there is no strip. `tests/fit/room.spec.ts`
-checks it.
+Every signed-in page keeps clear of the floating button: the app shell's
+content area (`.app-main[data-friends-clear]`, set while a player is signed in)
+ends with a bottom strip of `--friends-clear` (global.css, derived from the
+`--friends-btn-offset` and `--friends-btn-height` tokens that the button itself
+uses), so what scrolls never ends under it. The game table is the exception: it
+has its own layout and the button floats over the felt. The room scrolls inside
+the shell (`.app-shell:has([data-room-page])` fits the shell to the viewport)
+and so ends above the same strip. With `friends_entry` set to `header`
+(`data-friends-entry="header"` on `<html>`) `--friends-clear` is zero and
+nothing is reserved. A new page needs nothing of its own; do not add per-page
+bottom padding for the button. `tests/fit/room.spec.ts` and
+`tests/fit/friends-button.spec.ts` (lobby, profile, admin at five sizes, and the
+header entry) check it.
 
 Room owners add a bot from an empty seat: the whole seat is the trigger of a
 `Menu` (`SeatBotMenu`) that lists the same bot profiles as the add-bot panel,

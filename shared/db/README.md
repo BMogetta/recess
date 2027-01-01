@@ -5,6 +5,17 @@ image that applies them in the cluster. How each environment applies the
 chain: `docs/architecture.md`, "Database". `make check-migrations` applies it
 both ways and compares the results.
 
+## Applying new migrations locally
+
+The compose init path runs the migrations only on an empty volume. On a
+running local database, `make migrate` applies the ones it does not have yet
+with the migrator image (`scripts/migrate-local.sh`), keeping the data; use
+`make reset` only when the init scripts themselves changed or the schema
+cannot be placed. `migrations/997_record_migrations.sh` records the version the
+init path reached in `schema_migrations`; a volume created before it gets its
+version found by comparing schemas, once. Details: `docs/infrastructure/docker.md`,
+"Database Initialization".
+
 ## Roles
 
 Every object belongs to the role that runs the migrations, and nothing else

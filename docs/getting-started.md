@@ -47,7 +47,7 @@ All other variables have sensible defaults for local development. See `.env.exam
 | `<SERVICE>_DB_PASSWORD` | Optional own password for one service role, e.g. `GAME_SERVER_DB_PASSWORD` |
 | `UNLEASH_DB_PASSWORD` | Feature flags user, owns the `unleash` database |
 
-Each service connects as its own login role, a member of the service's group role, which reaches only the tables that service uses (`shared/db/README.md`). The roles are created on first Postgres startup: the unleash user by `shared/db/migrations/000_init-databases.sh`, the service login roles by `998_grant_permissions.sh` after the migrations. A volume created before the per-service roles has none of them: run `make reset` once.
+Each service connects as its own login role, a member of the service's group role, which reaches only the tables that service uses (`shared/db/README.md`). The roles are created on first Postgres startup: the unleash user by `shared/db/migrations/000_init-databases.sh`, the service login roles by `998_grant_permissions.sh` after the migrations. A volume created before the per-service roles has none of them: run `make reset` once. A migration added after a volume was created is applied with `make migrate` (keeps the data); `make reset` is the fallback (`docs/infrastructure/docker.md`, "Database Initialization").
 
 ## Running the Project
 
@@ -79,7 +79,7 @@ make claude              # Claude Code with .env loaded
 
 ## Production Deploy
 
-Production goes online behind a Cloudflare Tunnel — no open ports, no public IP. `make up-prod` starts the `cloudflared` connector alongside the rest of the stack; the connector dials Cloudflare over outbound 443 and routes your configured public hostname to `traefik:80`.
+Production goes online behind a Cloudflare Tunnel: no open ports (Traefik's 80 and 443 bind to loopback), no public IP. `make up-prod` starts the `cloudflared` connector alongside the rest of the stack; the connector dials Cloudflare over outbound 443 and routes your configured public hostname to `traefik:80`.
 
 Setup is a one-time Cloudflare dashboard step (tunnel + public hostname pointing at `http://traefik:80`) plus setting `CLOUDFLARE_TUNNEL_TOKEN` in `.env`. The Makefile fails fast if the token is empty. Full walkthrough: [`docs/infrastructure/docker.md`](infrastructure/docker.md#production-profile).
 
@@ -88,6 +88,7 @@ Setup is a one-time Cloudflare dashboard step (tunnel + public hostname pointing
 ```bash
 make down        # stop all services
 make reset       # hard reset (wipes volumes, images, networks)
+make migrate     # apply new DB migrations to the running local database
 make ps          # show running containers
 make logs        # tail logs for all services
 make lint        # golangci-lint (every Go module) + Biome check, same as CI
