@@ -176,6 +176,7 @@ All async events carry an `event_id` UUID for idempotency. Event structs live in
 - `shared/domain/rating/` — ELO/MMR engine (shared between game-server and rating-service)
 - `shared/domain/matchmaking/` — matchmaker algorithm (shared between match-service and the `services/game-server/cmd/simulate` tool)
 - `shared/middleware/` — JWT auth, OpenTelemetry HTTP middleware, JSON Schema request validation
+- `shared/clientip/`: the visitor address behind Cloudflare and Traefik (`Cf-Connecting-Ip`, else the rightmost untrusted `X-Forwarded-For` entry per `TRUSTED_PROXY_CIDRS`, else the peer), for game-server's rate limit and auth-service's session address
 - `shared/schemas/` — JSON Schema definitions (single source of truth for API DTOs)
   - `shared/schemas/defs/` — reusable type definitions (`$ref` targets)
   - Root-level `*.request.json` / `*.response.json` — endpoint-specific schemas
