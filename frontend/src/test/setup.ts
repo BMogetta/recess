@@ -1,5 +1,9 @@
 import '@testing-library/jest-dom/vitest'
-import '@/lib/i18n'
+import { i18n } from '@/lib/i18n'
+
+// Spanish loads on demand in the app; tests read it synchronously
+// (getFixedT('es')), so load it up front.
+await i18n.loadLanguages('es')
 
 // Node 22+ ships its own experimental `localStorage` global. Without
 // --localstorage-file it is an inert accessor that yields undefined, and it

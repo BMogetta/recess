@@ -16,6 +16,7 @@ import { SystemBanner } from '@/features/system-status/SystemBanner'
 import alertsStyles from '@/features/system-status/topAlerts.module.css'
 import { auth, DEFAULT_SETTINGS, playerSettings, wsPlayerUrl } from '@/lib/api'
 import { getDeviceContextAttrs } from '@/lib/device'
+import { i18n } from '@/lib/i18n'
 import { clearCachedSettings, loadCachedSettings, saveCachedSettings } from '@/lib/settingsCache'
 import {
   cuesOf,
@@ -175,6 +176,10 @@ export const Route = createRootRoute({
       // is no flash of default values.
       if (useSettingsStore.getState().hydratedFor !== p.id) {
         setSettings(loadCachedSettings(p.id) ?? DEFAULT_SETTINGS)
+        // Locales other than English load on demand: wait for the cached
+        // one here too, so the first render is already in that language.
+        const language = useSettingsStore.getState().settings.language
+        if (language) await i18n.loadLanguages(language).catch(() => {})
       }
       setPlayer(p)
       connectGateway(wsPlayerUrl(p.id))

@@ -4,19 +4,18 @@ import {
   PREVIEW_THEMES,
   type PreviewLang,
   type PreviewTheme,
-} from '@/features/devtools/games-preview/GamesPreview'
+} from '@/features/devtools/games-preview/options'
 import {
   LOBBY_SCENARIOS,
   type LobbyScenario,
-  ROOM_SCENARIOS,
-  type RoomScenario,
-} from '@/features/devtools/page-preview/fixtures'
-import {
-  PagePreview,
   type PagePreviewSelection,
   PREVIEW_PAGES,
   type PreviewPage,
-} from '@/features/devtools/page-preview/PagePreview'
+  ROOM_SCENARIOS,
+  type RoomScenario,
+} from '@/features/devtools/page-preview/options'
+import { PagePreview } from '@/features/devtools/page-preview/PagePreview'
+import { i18n } from '@/lib/i18n'
 
 function pick<T extends string>(options: readonly T[], value: unknown, fallback: T): T {
   return options.includes(value as T) ? (value as T) : fallback
@@ -35,6 +34,10 @@ export const Route = createFileRoute('/dev/preview')({
     lobby: pick<LobbyScenario>(LOBBY_SCENARIOS, search.lobby, 'default'),
     lang: pick<PreviewLang>(PREVIEW_LANGS, search.lang, 'en'),
   }),
+  // Locales other than English load on demand; have the one the URL asks
+  // for ready before the preview mounts, so it switches in one step.
+  loaderDeps: ({ search }) => ({ lang: search.lang }),
+  loader: ({ deps }) => (deps.lang ? i18n.loadLanguages(deps.lang) : undefined),
   component: PagePreviewRoute,
 })
 

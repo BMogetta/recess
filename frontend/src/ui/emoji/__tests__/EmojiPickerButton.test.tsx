@@ -228,4 +228,31 @@ describe('EmojiPickerButton', () => {
     fireEvent.keyDown(document.activeElement as Element, { key: 'End' })
     expect(within(tones).getByRole('button', { name: 'Dark' })).toHaveFocus()
   })
+
+  it('keeps a failed picker load inside the popover and retries it', async () => {
+    // Fresh modules: the shared panel chunk is already loaded by earlier tests.
+    vi.resetModules()
+    vi.doMock('../EmojiPickerPanel', () => {
+      throw new Error('chunk missing')
+    })
+    const { EmojiPickerButton: FreshButton } = await import('../EmojiPickerButton')
+    // React reports the caught error.
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    render(<FreshButton onSelect={() => {}} testId='emoji' />)
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Insert emoji' }))
+    })
+    const panel = await screen.findByRole('dialog', { name: 'Emoji picker' })
+    expect(await within(panel).findByRole('alert')).toHaveTextContent(
+      'Could not load the emoji picker.',
+    )
+
+    vi.doUnmock('../EmojiPickerPanel')
+    await act(async () => {
+      fireEvent.click(within(panel).getByRole('button', { name: 'Try Again' }))
+    })
+    expect(await within(panel).findByRole('textbox', { name: 'Search emoji' })).toBeInTheDocument()
+    consoleError.mockRestore()
+    vi.resetModules()
+  })
 })
