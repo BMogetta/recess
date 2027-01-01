@@ -35,7 +35,6 @@ describe('FeedbackDialog', () => {
     routeState.routeId = '/profile/$playerId'
     mockFeedback.send.mockResolvedValue({})
     URL.createObjectURL = vi.fn(() => 'blob:preview')
-    URL.revokeObjectURL = vi.fn()
   })
 
   it('is a labelled modal dialog with every field labelled', () => {
@@ -74,7 +73,7 @@ describe('FeedbackDialog', () => {
     renderDialog()
     const file = new File([PNG], 'shot.png', { type: 'image/png' })
     await userEvent.upload(screen.getByTestId('feedback-screenshot'), file)
-    expect(screen.getByRole('img', { name: 'Attached screenshot' })).toBeInTheDocument()
+    expect(await screen.findByRole('img', { name: 'Attached screenshot' })).toBeInTheDocument()
 
     await userEvent.type(screen.getByLabelText('Description'), 'Board froze')
     await userEvent.click(screen.getByTestId('feedback-submit'))
@@ -83,6 +82,18 @@ describe('FeedbackDialog', () => {
     expect(body.screenshot.content_type).toBe('image/png')
     expect(atob(body.screenshot.data).charCodeAt(1)).toBe(0x50)
     expect(createFeedbackRequestSchema.safeParse(body).success).toBe(true)
+  })
+
+  // The Content-Security-Policy allows data: images but not blob: ones.
+  it('previews the screenshot from a data URL, not an object URL', async () => {
+    renderDialog()
+    const file = new File([PNG], 'shot.png', { type: 'image/png' })
+    await userEvent.upload(screen.getByTestId('feedback-screenshot'), file)
+    const img = await screen.findByRole('img', { name: 'Attached screenshot' })
+    const src = img.getAttribute('src') ?? ''
+    expect(src.startsWith('data:image/png;base64,')).toBe(true)
+    expect(atob(src.slice(src.indexOf(',') + 1)).charCodeAt(1)).toBe(0x50)
+    expect(URL.createObjectURL).not.toHaveBeenCalled()
   })
 
   it('refuses unsupported and oversized files before sending', async () => {
@@ -127,6 +138,7 @@ describe('FeedbackDialog', () => {
     renderDialog()
     const input = screen.getByTestId('feedback-screenshot')
     await userEvent.upload(input, new File([PNG], 'shot.png', { type: 'image/png' }))
+    await screen.findByTestId('feedback-attachment')
     expect(input).toHaveAttribute('tabindex', '-1')
     await userEvent.click(screen.getByTestId('feedback-remove-screenshot'))
     expect(input).toHaveFocus()

@@ -6,7 +6,8 @@ export const SCREENSHOT_MAX_BYTES = 1024 * 1024
 export const SCREENSHOT_TYPES = ['image/png', 'image/jpeg', 'image/webp'] as const
 export type ScreenshotType = (typeof SCREENSHOT_TYPES)[number]
 
-export type ScreenshotProblem = 'type' | 'size' | 'empty'
+/** Why a file was refused; `read` is a failed read after the checks passed. */
+export type ScreenshotProblem = 'type' | 'size' | 'empty' | 'read'
 
 export function isScreenshotType(type: string): type is ScreenshotType {
   return (SCREENSHOT_TYPES as readonly string[]).includes(type)
@@ -20,17 +21,22 @@ export function checkScreenshot(file: { type: string; size: number }): Screensho
   return null
 }
 
-/** Reads a file as plain base64 (no `data:` prefix), as the API expects. */
-export function readAsBase64(file: Blob): Promise<string> {
+/**
+ * Reads a file as a `data:` URL. The preview uses it instead of an object
+ * URL because the Content-Security-Policy allows `data:` images, not `blob:`.
+ */
+export function readAsDataUrl(file: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader()
     reader.onerror = () => reject(reader.error ?? new Error('read failed'))
-    reader.onload = () => {
-      const url = String(reader.result)
-      resolve(url.slice(url.indexOf(',') + 1))
-    }
+    reader.onload = () => resolve(String(reader.result))
     reader.readAsDataURL(file)
   })
+}
+
+/** The plain base64 payload of a `data:` URL, as the API expects it. */
+export function dataUrlBase64(url: string): string {
+  return url.slice(url.indexOf(',') + 1)
 }
 
 /**

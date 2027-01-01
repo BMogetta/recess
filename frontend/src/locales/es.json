@@ -866,7 +866,8 @@
     "screenshotProblems": {
       "type": "Usá una imagen PNG, JPEG o WebP.",
       "size": "La imagen pesa más de 1 MB. Recortala o elegí una más chica.",
-      "empty": "El archivo está vacío."
+      "empty": "El archivo está vacío.",
+      "read": "No se pudo leer el archivo. Probá elegirlo de nuevo."
     },
     "attached": "Se envía con: versión {{version}} y página {{route}}. Nada más sobre vos aparte de tu id de jugador.",
     "send": "Enviar",
