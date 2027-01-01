@@ -2,7 +2,9 @@ import { HotkeyManager } from '@tanstack/react-hotkeys'
 import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { DEFAULT_SETTINGS } from '@/lib/api'
 import { sfx } from '@/lib/sfx'
+import { useSettingsStore } from '@/stores/settingsStore'
 import { RootAccess, type RootAccessState, snifferRevealOf } from '../RootAccess'
 
 vi.mock('@/lib/sfx/engine', () => ({
@@ -572,5 +574,127 @@ describe('RootAccess - picking a target at the table', () => {
     await user.click(screen.getByRole('button', { name: 'Reboot yourself' }))
     await user.click(screen.getByRole('button', { name: 'Play reboot on you' }))
     expect(onMove).toHaveBeenCalledWith({ card: 'reboot', target_player_id: LOCAL })
+  })
+})
+
+describe('RootAccess - play without confirmation', () => {
+  function setPlayWithoutConfirmation(on: boolean) {
+    useSettingsStore.setState({
+      settings: {
+        ...DEFAULT_SETTINGS,
+        game_settings: { rootaccess: { play_without_confirmation: on } },
+      },
+    })
+  }
+  afterEach(() => {
+    useSettingsStore.setState({ settings: { ...DEFAULT_SETTINGS } })
+    HotkeyManager.resetInstance()
+  })
+
+  it('keeps the confirm step by default', async () => {
+    const user = userEvent.setup()
+    const state = { ...baseState(LOCAL, OPP), hands: { [LOCAL]: ['firewall', 'swap'], [OPP]: [] } }
+    const { onMove } = renderGame(state)
+    await user.click(handCard('FIREWALL'))
+    expect(onMove).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: /play firewall/i }))
+    expect(onMove).toHaveBeenCalledWith({ card: 'firewall' })
+  })
+
+  it('keeps the confirm step when the setting is explicitly off', async () => {
+    setPlayWithoutConfirmation(false)
+    const user = userEvent.setup()
+    const { onMove } = renderGame(baseState(LOCAL, OPP))
+    await user.click(handCard('SWAP'))
+    expect(onMove).not.toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: 'Play swap on them' })).toBeEnabled()
+  })
+
+  it('plays a card that needs no target on the first click', async () => {
+    setPlayWithoutConfirmation(true)
+    const user = userEvent.setup()
+    const state = { ...baseState(LOCAL, OPP), hands: { [LOCAL]: ['firewall', 'swap'], [OPP]: [] } }
+    const { onMove } = renderGame(state)
+    await user.click(handCard('FIREWALL'))
+    expect(onMove).toHaveBeenCalledWith({ card: 'firewall' })
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('plays on the only opponent on the first click', async () => {
+    setPlayWithoutConfirmation(true)
+    const user = userEvent.setup()
+    const { onMove } = renderGame(baseState(LOCAL, OPP))
+    await user.click(handCard('SWAP'))
+    expect(onMove).toHaveBeenCalledWith({ card: 'swap', target_player_id: OPP })
+  })
+
+  it('sends the play as soon as a seat is picked', async () => {
+    setPlayWithoutConfirmation(true)
+    const user = userEvent.setup()
+    const { onMove } = renderThree({ [LOCAL]: ['sniffer', 'swap'] })
+    await user.click(handCard('SNIFFER'))
+    expect(onMove).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: 'Sniff lin' }))
+    expect(onMove).toHaveBeenCalledWith({ card: 'sniffer', target_player_id: LIN })
+    expect(onMove).toHaveBeenCalledTimes(1)
+  })
+
+  it('lets Reboot send on the own seat pick', async () => {
+    setPlayWithoutConfirmation(true)
+    const user = userEvent.setup()
+    const { onMove } = renderGame({
+      ...baseState(LOCAL, OPP),
+      hands: { [LOCAL]: ['reboot', 'ping'], [OPP]: [] },
+    })
+    await user.click(handCard('REBOOT'))
+    expect(onMove).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: 'Reboot yourself' }))
+    expect(onMove).toHaveBeenCalledWith({ card: 'reboot', target_player_id: LOCAL })
+  })
+
+  it('sends a Ping as soon as the guess is chosen, with several opponents', async () => {
+    setPlayWithoutConfirmation(true)
+    const user = userEvent.setup()
+    const { onMove } = renderThree({ [LOCAL]: ['ping', 'swap'] })
+    await user.click(handCard('PING'))
+    await user.click(screen.getByRole('button', { name: 'Ping lin' }))
+    expect(onMove).not.toHaveBeenCalled()
+    const guess = screen.getByRole('dialog', { name: "Guess lin's card" })
+    await user.click(within(guess).getByRole('button', { name: /FIREWALL/ }))
+    expect(onMove).toHaveBeenCalledWith({ card: 'ping', target_player_id: LIN, guess: 'firewall' })
+  })
+
+  it('sends a Ping against the only opponent once the guess is chosen', async () => {
+    setPlayWithoutConfirmation(true)
+    const user = userEvent.setup()
+    const { onMove } = renderGame({
+      ...baseState(LOCAL, OPP),
+      hands: { [LOCAL]: ['ping', 'swap'], [OPP]: [] },
+    })
+    await user.click(handCard('PING'))
+    expect(onMove).not.toHaveBeenCalled()
+    const guess = screen.getByRole('dialog', { name: "Guess them's card" })
+    await user.click(within(guess).getByRole('button', { name: /FIREWALL/ }))
+    expect(onMove).toHaveBeenCalledWith({ card: 'ping', target_player_id: OPP, guess: 'firewall' })
+  })
+
+  it('plays from the keyboard: the card number sends it', async () => {
+    setPlayWithoutConfirmation(true)
+    const user = userEvent.setup()
+    const { onMove } = renderGame(baseState(LOCAL, OPP))
+    await user.keyboard('1')
+    expect(onMove).toHaveBeenCalledWith({ card: 'buffer_overflow', target_player_id: OPP })
+  })
+
+  it('sends a Ping with no valid target at once, as it needs no guess', async () => {
+    setPlayWithoutConfirmation(true)
+    const user = userEvent.setup()
+    const { onMove } = renderGame({
+      ...baseState(LOCAL, OPP),
+      protected: [OPP],
+      hands: { [LOCAL]: ['ping', 'swap'], [OPP]: [] },
+    })
+    await user.click(handCard('PING'))
+    expect(onMove).toHaveBeenCalledWith({ card: 'ping' })
   })
 })

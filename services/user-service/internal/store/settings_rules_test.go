@@ -191,3 +191,75 @@ func TestDefaultSettingsAreValid(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestNormalizeGameSettingsDropsWhatTheSchemaDoesNotKnow(t *testing.T) {
+	got := normalizeGameSettings(map[string]map[string]any{
+		"rootaccess":  {"play_without_confirmation": true, "removed_key": true},
+		"retiredgame": {"anything": true},
+	})
+	want := map[string]map[string]any{"rootaccess": {"play_without_confirmation": true}}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("got %v, want %v", got, want)
+	}
+	if got := normalizeGameSettings(map[string]map[string]any{"rootaccess": {"play_without_confirmation": "yes"}}); got != nil {
+		t.Fatalf("wrongly typed value kept: %v", got)
+	}
+	if got := normalizeGameSettings(nil); got != nil {
+		t.Fatalf("nil in, got %v", got)
+	}
+}
+
+func TestNormalizeStoredCleansGameSettings(t *testing.T) {
+	m := PlayerSettingMap{GameSettings: map[string]map[string]any{"oldgame": {"x": true}}}
+	normalizeStored(&m)
+	if m.GameSettings != nil {
+		t.Fatalf("stale game settings kept: %v", m.GameSettings)
+	}
+}
+
+// The known games and keys are one contract with the schema: a key one side
+// accepts and the other refuses would fail the upsert or break clients.
+func TestGameSettingRulesMatchSchema(t *testing.T) {
+	raw, err := schemas.FS.ReadFile("defs/player_setting_map.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc struct {
+		Properties struct {
+			GameSettings struct {
+				Properties map[string]struct {
+					Properties map[string]struct {
+						Type string `json:"type"`
+					} `json:"properties"`
+				} `json:"properties"`
+			} `json:"game_settings"`
+		} `json:"properties"`
+	}
+	if err := json.Unmarshal(raw, &doc); err != nil {
+		t.Fatal(err)
+	}
+	schemaGames := doc.Properties.GameSettings.Properties
+	if len(schemaGames) != len(gameSettingRules) {
+		t.Errorf("schema has %d games, Go rules %d", len(schemaGames), len(gameSettingRules))
+	}
+	for game, keys := range schemaGames {
+		rules, ok := gameSettingRules[game]
+		if !ok {
+			t.Errorf("%s: in the schema, not in the Go rules", game)
+			continue
+		}
+		if len(keys.Properties) != len(rules) {
+			t.Errorf("%s: schema has %d keys, Go rules %d", game, len(keys.Properties), len(rules))
+		}
+		for key, p := range keys.Properties {
+			rule, ok := rules[key]
+			if !ok {
+				t.Errorf("%s.%s: in the schema, not in the Go rules", game, key)
+				continue
+			}
+			if p.Type != "boolean" || !rule(true) || rule("x") {
+				t.Errorf("%s.%s: schema type %q does not match the Go rule", game, key, p.Type)
+			}
+		}
+	}
+}

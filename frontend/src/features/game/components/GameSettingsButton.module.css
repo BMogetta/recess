@@ -1,0 +1,5 @@
+/* The panel is as wide as a settings row needs, but never wider than the
+   screen leaves room for on a phone. */
+.panel {
+  width: min(22rem, calc(100vw - 2 * var(--space-4)));
+}

@@ -829,6 +829,7 @@ Defined in `infra/traefik/config/security.yml`:
 - HSTS with preload
 - X-Frame-Options: DENY
 - X-Content-Type-Options: nosniff
+- X-XSS-Protection: 0 (the legacy XSS auditor is switched off explicitly; the CSP is the protection). Compose sends it from this file. The cluster has its own copy of the middleware in the recess-deploy repository and sends `1; mode=block` until that copy changes.
 - Referrer-Policy: strict-origin-when-cross-origin
 - Robots: noindex, nofollow
 

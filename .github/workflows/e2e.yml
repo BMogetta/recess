@@ -115,6 +115,7 @@ jobs:
               - 'infra/**'
               - 'tools/seed-test/**'
               - 'scripts/smoke-test.sh'
+              - 'scripts/test-routing.sh'
               - 'scripts/wait-for-stack.sh'
               - '.env.example'
               - 'Makefile'
@@ -127,6 +128,7 @@ jobs:
               - 'infra/**'
               - 'tools/seed-test/**'
               - 'scripts/smoke-test.sh'
+              - 'scripts/test-routing.sh'
               - 'scripts/wait-for-stack.sh'
               - '.env.example'
               - 'Makefile'
@@ -357,7 +359,16 @@ jobs:
         run: make seed-test PREBUILT=1
 
       - name: Smoke test
+        id: smoke
         run: make smoke-test
+
+      # Routing is a property of the stack, not of a shard: one job checks it
+      # (about 15 s), in development mode here and with the production
+      # routing rules after Playwright.
+      - name: Routing check (development)
+        id: routing-dev
+        if: matrix.run.slug == '1'
+        run: make test-routing
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -392,6 +403,7 @@ jobs:
         run: npx playwright install-deps chromium
 
       - name: Run Playwright
+        id: playwright
         working-directory: frontend
         env:
           SHARD: ${{ matrix.run.shard }}
@@ -405,6 +417,25 @@ jobs:
           else
             npx playwright test --project=setup --project=flags
           fi
+
+      # Production routing rules (infra/traefik/config/unleash.yml): only
+      # UNLEASH_HOST routes Unleash. Only traefik and unleash are recreated, with ENV and
+      # UNLEASH_HOST set as the production profile sets them (unleash too:
+      # its Docker router label reads UNLEASH_HOST), and the same
+      # script runs again; it reads both values from the container. After
+      # Playwright because the flag specs rely on unleash.localhost.
+      - name: Routing check (production rules)
+        # Only after everything before it passed: recreating traefik and
+        # unleash drops their container logs, which "Docker logs on failure"
+        # needs when an earlier step failed.
+        if: ${{ matrix.run.slug == '1' && steps.routing-dev.outcome == 'success' && steps.playwright.outcome == 'success' }}
+        env:
+          ENV: production
+          UNLEASH_HOST: unleash.routing-check.test
+          TRAEFIK_HTTPS_BIND: 127.0.0.1:58443
+        run: |
+          docker compose -f docker-compose.yml --profile app up -d --no-deps --no-build --force-recreate --wait traefik unleash
+          make test-routing
 
       # Every service runs as its own Redis ACL user (shared/redis-keymap.md).
       # A missing grant is refused at runtime and logged even when the

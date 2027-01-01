@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { useGameTopBarSlot } from '@/features/game/top-bar-slot'
+import { useGameSettingValue } from '@/hooks/useGameSetting'
 import { playSound } from '@/lib/sfx'
 import { useRoomStore } from '@/stores/roomStore'
 import { type Announcement, SeatAnnouncements } from '@/ui/announcements'
@@ -238,6 +239,9 @@ export function RootAccess({
   const { t } = useTranslation()
   const presenceMap = useRoomStore(s => s.presenceMap)
   const topBarSlot = useGameTopBarSlot()
+  // Player setting: send a play as soon as it is complete, without the
+  // confirm step (the Play button or the confirm key).
+  const playWithoutConfirmation = useGameSettingValue('rootaccess', 'play_without_confirmation')
   const [selectedCard, setSelectedCard] = useState<CardName | null>(null)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [selectedTarget, setSelectedTarget] = useState<string | null>(null)
@@ -475,21 +479,39 @@ export function RootAccess({
     submit(selectedCard, selectedId, selectedTarget, selectedGuess)
   }
 
-  function handleSelect(card: CardName, id: string) {
+  /** Selects a card; returns true when the play was already complete and sent. */
+  function handleSelect(card: CardName, id: string): boolean {
     // With a single seat to pick (one opponent left and no self target),
     // it is picked already: the play button names it.
     const sole = pickerRequired(card) ? soleTarget(targetSeats(card)) : null
+    // A play that is already complete goes out at once. A Ping with a seat to
+    // pick still needs its guess, so it waits for the guess popover; a Ping
+    // with no valid target has neither and is complete.
+    if (
+      playWithoutConfirmation &&
+      (card !== 'ping' || !pickerRequired(card)) &&
+      (!pickerRequired(card) || sole !== null) &&
+      isReadyFor(card, sole, null)
+    ) {
+      submit(card, id, sole, null)
+      return true
+    }
     setSelectedCard(card)
     setSelectedId(id)
     setSelectedTarget(sole)
     setSelectedGuess(null)
     setGuessOpen(card === 'ping' && sole !== null)
+    return false
   }
 
   function handlePickSeat(id: string) {
     if (selectedCard === 'ping') {
       setSelectedTarget(id)
       setGuessOpen(true)
+      return
+    }
+    if (playWithoutConfirmation && selectedCard && isReadyFor(selectedCard, id, null)) {
+      submit(selectedCard, selectedId, id, null)
       return
     }
     setSelectedTarget(current => (current === id ? null : id))
@@ -513,7 +535,8 @@ export function RootAccess({
         handleSubmit()
         return true
       }
-      if (!isSelected) handleSelect(card, id)
+      // With the setting on, a complete play is sent by the selection itself.
+      if (!isSelected) return handleSelect(card, id)
       return false
     }
     if (isReadyFor(card, null, null)) {
@@ -668,6 +691,13 @@ export function RootAccess({
                     <PingGuess
                       selected={selectedGuess}
                       onGuess={card => {
+                        if (
+                          playWithoutConfirmation &&
+                          isReadyFor(selectedCard, selectedTarget, card)
+                        ) {
+                          submit('ping', selectedId, selectedTarget, card)
+                          return
+                        }
                         setSelectedGuess(card)
                         setGuessOpen(false)
                       }}

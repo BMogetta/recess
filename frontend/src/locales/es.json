@@ -226,7 +226,8 @@
       "sound": "Volumen general, cada canal de audio y los sonidos de la interfaz.",
       "notifications": "Qué te notifica y cuándo guardar silencio.",
       "privacy": "Quién te ve, quién puede contactarte y a quién bloqueaste.",
-      "keyboard": "Los atajos de teclado y las teclas que usás para cada uno."
+      "keyboard": "Los atajos de teclado y las teclas que usás para cada uno.",
+      "games": "Preferencias sobre cómo manejás un juego en particular."
     },
     "groups": {
       "theme": "Tema",
@@ -259,7 +260,9 @@
       "quiet": "Silencio de {{start}} a {{end}}",
       "notifications": "{{on}} de {{total}} activas, sonido {{sound}}",
       "privacy": "Mensajes: {{dms}}, bloqueados: {{blocked}}",
-      "keyboard": "Teclas cambiadas: {{count}}, teclas sueltas {{single}}"
+      "keyboard": "Teclas cambiadas: {{count}}, teclas sueltas {{single}}",
+      "games_one": "Ajustes de {{count}} juego",
+      "games_other": "Ajustes de {{count}} juegos"
     },
     "blockedPlayersError": "No pudimos cargar tus jugadores bloqueados.",
     "keyboard": {
@@ -277,7 +280,8 @@
       "resetConflict": "La tecla de siempre ahora la usa \"{{action}}\". Cambiá esa primero."
     },
     "singleKeyShortcuts": "Atajos de una sola tecla",
-    "singleKeyShortcutsDescription": "Atajos de una letra, número o símbolo, como C para los mensajes. Desactivalos si molestan a tu lector de pantalla o al control por voz; las teclas con Ctrl o Cmd siguen funcionando."
+    "singleKeyShortcutsDescription": "Atajos de una letra, número o símbolo, como C para los mensajes. Desactivalos si molestan a tu lector de pantalla o al control por voz; las teclas con Ctrl o Cmd siguen funcionando.",
+    "games": "Juegos"
   },
   "lobby": {
     "openRooms": "Salas abiertas",
@@ -2213,5 +2217,13 @@
     "placeholder": "Cartas vistas, sospechas, planes...",
     "privateHint": "Solo en este dispositivo: nadie más ve estas notas. Se borran cuando termina la partida.",
     "endedHint": "La partida terminó: estas notas ya no se guardan y desaparecen al salir."
+  },
+  "gameSettings": {
+    "title": "Ajustes del juego",
+    "open": "Abrir ajustes del juego",
+    "rootaccess": {
+      "playWithoutConfirmation": "Jugar sin confirmar",
+      "playWithoutConfirmationDescription": "Envía la jugada apenas está completa (carta, objetivo y cualquier elección) en vez de pedirte que la confirmes."
+    }
   }
 }

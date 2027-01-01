@@ -936,7 +936,7 @@ There's also `testAttr(name, value)` for data attributes beyond test IDs (e.g., 
 | Script | Command | Purpose |
 |--------|---------|---------|
 | `scripts/smoke-test.sh` | `make smoke-test` | Fast API-level validation of core flows |
-| `scripts/test-routing.sh` | `make test-routing` | Verify Traefik routes reach correct services |
+| `scripts/test-routing.sh` | `make test-routing` | Verify Traefik routes reach correct services (CI: E2E workflow, development and production routing, see `docs/api/routing.md`) |
 | `scripts/check-i18n.mjs` | `make check-i18n` | Compare translation keys across locale files |
 | `scripts/check-css-rules.mjs` | `make lint` | Fail on `min-width` queries, `@media` widths off the page breakpoints and `outline: none` without a focus ring (tests: `node --test scripts/check-css-rules.test.mjs`) |
 | `scripts/gen-schema-zod.mjs` | `make gen-types` | Generate Zod schemas from JSON Schema |

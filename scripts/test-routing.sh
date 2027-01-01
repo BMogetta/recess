@@ -4,13 +4,15 @@
 # Logic: a response other than 404/502/503 means Traefik routed to the right
 # service. We check specific status codes where predictable.
 #
-# Requires: make up-app (or make up-test) running.
+# Requires: make up-app (or make up-test) running. CI runs it from the E2E
+# workflow against the test stack, in development and production routing.
 # Usage: make test-routing
 set -euo pipefail
 
 BASE="http://localhost"
 PASS=0
 FAIL=0
+SKIP=0
 FAKE_UUID="00000000-0000-0000-0000-000000000001"
 
 GREEN='\033[0;32m'
@@ -164,26 +166,49 @@ echo ""
 
 # -- unleash (subdomain) --------------------------------------------------------
 # The file provider routes UNLEASH_HOST, plus unleash.localhost unless
-# ENV=production (infra/traefik/config/unleash.yml), read from the running
-# traefik container, not the caller's shell. Outside production the
-# local name must answer; in production it must not be routed.
+# ENV=production (infra/traefik/config/unleash.yml). Both values are read from
+# the running traefik container, not the caller's shell. Outside production the
+# local name must reach Unleash; in production it must not, and only
+# UNLEASH_HOST does. The E2E workflow runs this script twice, the second time
+# with traefik and unleash recreated as ENV=production with a custom
+# UNLEASH_HOST.
+#
+# An unrouted host falls to the frontend catchall, which answers any path with
+# the SPA page (200), so the status code cannot tell. Unleash's /health body
+# ({"health":"GOOD"}) does.
 echo "unleash (unleash.localhost):"
-actual=$(curl -s -o /dev/null -w "%{http_code}" -H "Host: unleash.localhost" http://localhost/health 2>/dev/null)
-stack_env=$(docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' traefik 2>/dev/null | sed -n 's/^ENV=//p' | head -1)
+container_env() {
+  docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$1" 2>/dev/null | sed -n "s/^$2=//p" | head -1
+}
+reaches_unleash() {
+  curl -s --max-time 5 -H "Host: $1" http://localhost/health 2>/dev/null | grep -q '"health"'
+}
+stack_env=$(container_env traefik ENV)
+unleash_host=$(container_env traefik UNLEASH_HOST)
+unleash_host="${unleash_host:-unleash.localhost}"
 if [ "${stack_env:-development}" = "production" ]; then
-  if [ "$actual" = "404" ] || [ "$actual" = "000" ]; then
-    echo -e "  ${GREEN}✓${NC} GET unleash.localhost is not routed in production ($actual)"
-    PASS=$((PASS + 1))
-  else
-    echo -e "  ${RED}✗${NC} GET unleash.localhost answered $actual in production"
+  if reaches_unleash unleash.localhost; then
+    echo -e "  ${RED}✗${NC} GET unleash.localhost reaches Unleash in production"
     FAIL=$((FAIL + 1))
+  else
+    echo -e "  ${GREEN}✓${NC} GET unleash.localhost does not reach Unleash in production"
+    PASS=$((PASS + 1))
   fi
-elif [ "$actual" != "404" ] && [ "$actual" != "502" ] && [ "$actual" != "503" ]; then
-  echo -e "  ${GREEN}✓${NC} GET unleash.localhost ($actual)"
+elif reaches_unleash unleash.localhost; then
+  echo -e "  ${GREEN}✓${NC} GET unleash.localhost reaches Unleash"
   PASS=$((PASS + 1))
 else
-  echo -e "  ${RED}✗${NC} GET unleash.localhost (got $actual, not routed)"
+  echo -e "  ${RED}✗${NC} GET unleash.localhost does not reach Unleash"
   FAIL=$((FAIL + 1))
+fi
+if [ "$unleash_host" != "unleash.localhost" ]; then
+  if reaches_unleash "$unleash_host"; then
+    echo -e "  ${GREEN}✓${NC} GET UNLEASH_HOST $unleash_host reaches Unleash"
+    PASS=$((PASS + 1))
+  else
+    echo -e "  ${RED}✗${NC} GET UNLEASH_HOST $unleash_host does not reach Unleash"
+    FAIL=$((FAIL + 1))
+  fi
 fi
 echo ""
 
@@ -267,7 +292,23 @@ else
   PASS=$((PASS + 1))
 fi
 # The exact refusal depends on Unleash's auth mode; it must not serve flags.
-check_not "GET /flags (no token)"         200 GET  "/flags"
+# Without a token the frontend API must not serve flags, unless Unleash runs
+# with AUTH_TYPE=none, as the compose stack does (docker-compose.services.yml):
+# it then answers the frontend API without one, so only the token path below
+# is checked there.
+if [ "$(container_env unleash AUTH_TYPE)" = "none" ]; then
+  echo "  - GET /flags (no token) skipped: Unleash runs with AUTH_TYPE=none"
+  SKIP=$((SKIP + 1))
+else
+  noauth_body=$(curl -s -w '\n%{http_code}' "$BASE/flags" 2>/dev/null || true)
+  if [ "$(printf '%s' "$noauth_body" | tail -n 1)" = "200" ] && printf '%s' "$noauth_body" | grep -q '"toggles"'; then
+    echo -e "  ${RED}✗${NC} GET /flags (no token) serves flags"
+    FAIL=$((FAIL + 1))
+  else
+    echo -e "  ${GREEN}✓${NC} GET /flags (no token) serves no flags"
+    PASS=$((PASS + 1))
+  fi
+fi
 flags_body=$(curl -s -w '\n%{http_code}' -H "Authorization: $flags_token" "$BASE/flags" 2>/dev/null || true)
 if [ "$(printf '%s' "$flags_body" | tail -n 1)" = "200" ] && printf '%s' "$flags_body" | grep -q '"toggles"'; then
   echo -e "  ${GREEN}✓${NC} GET /flags with the frontend token returns toggles"
@@ -339,10 +380,54 @@ fi
 echo "frontend (catchall /):"
 check     "GET / (serves index.html)"     200 GET  "/"
 echo ""
+# -- response headers ------------------------------------------------------------
+# Security headers come from the security-headers middleware (every route
+# carries it), caching from nginx. The app page must always revalidate with a
+# single Cache-Control and no Expires; a hashed asset is cached for a year.
+# header_values prints every value of a response header, one per line.
+header_values() {
+  printf '%s' "$1" | tr -d '\r' | grep -i "^$2:" | sed 's/^[^:]*: *//' || true
+}
+check_header_eq() {
+  local description="$1" headers="$2" name="$3" want="$4" got
+  got=$(header_values "$headers" "$name")
+  if [ "$got" = "$want" ]; then
+    echo -e "  ${GREEN}✓${NC} $description"
+    PASS=$((PASS + 1))
+  else
+    echo -e "  ${RED}✗${NC} $description (expected '$want', got '$got')"
+    FAIL=$((FAIL + 1))
+  fi
+}
+echo "response headers:"
+for path in / /lobby /api/v1/games; do
+  hdrs=$(curl -s -o /dev/null -D - "$BASE$path" 2>/dev/null || true)
+  check_header_eq "GET $path X-XSS-Protection: 0" "$hdrs" "X-XSS-Protection" "0"
+done
+for path in / /lobby; do
+  hdrs=$(curl -s -o /dev/null -D - "$BASE$path" 2>/dev/null || true)
+  check_header_eq "GET $path has one Cache-Control" "$hdrs" "Cache-Control" "no-cache, no-store, must-revalidate"
+  if [ -z "$(header_values "$hdrs" "Expires")" ]; then
+    echo -e "  ${GREEN}✓${NC} GET $path has no Expires"
+    PASS=$((PASS + 1))
+  else
+    echo -e "  ${RED}✗${NC} GET $path sends Expires ($(header_values "$hdrs" "Expires"))"
+    FAIL=$((FAIL + 1))
+  fi
+done
+asset=$(curl -s "$BASE/" 2>/dev/null | grep -o '/assets/[^"]*\.js' | head -1)
+if [ -z "$asset" ]; then
+  echo -e "  ${RED}✗${NC} no hashed asset found in the app page"
+  FAIL=$((FAIL + 1))
+else
+  hdrs=$(curl -s -o /dev/null -D - "$BASE$asset" 2>/dev/null || true)
+  check_header_eq "GET $asset is cached long-term" "$hdrs" "Cache-Control" "public, immutable, max-age=31536000"
+fi
+echo ""
 
 # -- Summary -------------------------------------------------------------------
 TOTAL=$((PASS + FAIL))
-echo "Results: $PASS/$TOTAL passed"
+echo "Results: $PASS/$TOTAL passed, $SKIP skipped"
 if [ "$FAIL" -gt 0 ]; then
   echo -e "${RED}$FAIL test(s) failed${NC}"
 fi
