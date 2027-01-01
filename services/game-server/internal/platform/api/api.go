@@ -115,7 +115,7 @@ func NewRouter(
 		r.Get("/rooms", handleListRooms(lobbyService))
 		r.Get("/rooms/{roomID}", handleGetRoom(lobbyService))
 		r.With(roomLimit, validate("join_room.request"), idem).Post("/rooms/join", handleJoinRoom(lobbyService, hub, st))
-		r.With(roomLimit, validate("leave_room.request")).Post("/rooms/{roomID}/leave", handleLeaveRoom(lobbyService, hub))
+		r.With(roomLimit, validate("leave_room.request")).Post("/rooms/{roomID}/leave", handleLeaveRoom(lobbyService, rt, hub))
 		r.With(roomLimit, validate("start_game.request")).Post("/rooms/{roomID}/start", handleStartGame(lobbyService, rt, hub))
 		r.With(roomSettingsLimit, validate("update_room_setting.request")).Put("/rooms/{roomID}/settings/{key}", handleUpdateRoomSetting(lobbyService, hub))
 		r.With(roomLimit, validate("add_bot.request")).Post("/rooms/{roomID}/bots", handleAddBot(rt, hub, st))

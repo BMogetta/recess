@@ -158,6 +158,7 @@ func (svc *Service) expireIdleSolo(ctx context.Context, hub *ws.Hub, listed stor
 	if err := svc.store.UpdateRoomStatus(ctx, session.RoomID, store.RoomStatusFinished); err != nil {
 		svc.log.ErrorContext(ctx, "solo idle expiry: finish room", "room_id", session.RoomID, "error", err)
 	}
+	svc.ReleaseRoomBots(session.RoomID)
 	if svc.timer != nil {
 		svc.timer.Cancel(session)
 		svc.timer.CancelReady(session.ID)

@@ -189,7 +189,7 @@ func handleAddBot(rt *runtime.Service, hub *ws.Hub, st store.Store) http.Handler
 			Config:  cfg,
 			Search:  mcts.Search,
 		}
-		rt.RegisterBot(bp)
+		rt.RegisterRoomBot(bp, roomID)
 
 		// If a session is already active, check whether it is the bot's turn
 		// and fire immediately if so. MaybeFireBot decodes state internally

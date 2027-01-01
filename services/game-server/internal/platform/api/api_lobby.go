@@ -230,7 +230,7 @@ func handleJoinRoom(svc *lobby.Service, hub *ws.Hub, st store.Store) http.Handle
 type leaveRoomRequest struct{}
 
 // POST /api/v1/rooms/{roomID}/leave
-func handleLeaveRoom(svc *lobby.Service, hub *ws.Hub) http.HandlerFunc {
+func handleLeaveRoom(svc *lobby.Service, rt *runtime.Service, hub *ws.Hub) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		roomID, err := uuid.Parse(chi.URLParam(r, "roomID"))
 		if err != nil {
@@ -255,6 +255,8 @@ func handleLeaveRoom(svc *lobby.Service, hub *ws.Hub) http.HandlerFunc {
 			return
 		}
 		if result.RoomClosed {
+			// Only bots were left: drop them from memory with the room.
+			rt.ReleaseRoomBots(roomID)
 			hub.Broadcast(r.Context(), roomID, ws.Event{Type: ws.EventRoomClosed, Payload: nil})
 		} else if result.NewOwnerID != nil {
 			hub.Broadcast(r.Context(), roomID, ws.Event{

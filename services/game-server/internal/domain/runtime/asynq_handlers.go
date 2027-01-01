@@ -318,6 +318,7 @@ func (h *TimerHandlers) onReadyTimeout(ctx context.Context, sessionID uuid.UUID)
 	if err := h.st.UpdateRoomStatus(ctx, session.RoomID, store.RoomStatusFinished); err != nil {
 		slog.Error("turn timer: ready timeout finish room failed", "room_id", session.RoomID, "error", err)
 	}
+	h.svc.ReleaseRoomBots(session.RoomID)
 	if h.svc != nil {
 		h.svc.relayOutboxEvent(ctx, outboxID)
 	}

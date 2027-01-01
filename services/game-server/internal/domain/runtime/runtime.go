@@ -490,6 +490,7 @@ func (svc *Service) applyMove(ctx context.Context, sessionID, playerID uuid.UUID
 		if err := svc.store.UpdateRoomStatus(context.WithoutCancel(ctx), session.RoomID, store.RoomStatusFinished); err != nil {
 			svc.log.ErrorContext(ctx, "ApplyMove: finish room", "room_id", session.RoomID, "error", err)
 		}
+		svc.ReleaseRoomBots(session.RoomID)
 	}
 
 	// Reload session after commit to get updated state/move_count/finished_at.
@@ -881,6 +882,7 @@ func (svc *Service) Surrender(ctx context.Context, sessionID, playerID uuid.UUID
 	if err := svc.store.UpdateRoomStatus(context.WithoutCancel(ctx), session.RoomID, store.RoomStatusFinished); err != nil {
 		svc.log.Error("Surrender: finish room", "room_id", session.RoomID, "error", err)
 	}
+	svc.ReleaseRoomBots(session.RoomID)
 
 	if svc.timer != nil {
 		svc.timer.Cancel(session)
@@ -1070,6 +1072,7 @@ func (svc *Service) ForceClose(ctx context.Context, sessionID uuid.UUID, p Force
 	if err := svc.store.UpdateRoomStatus(context.WithoutCancel(ctx), session.RoomID, store.RoomStatusFinished); err != nil {
 		svc.log.Error("ForceClose: finish room", "room_id", session.RoomID, "error", err)
 	}
+	svc.ReleaseRoomBots(session.RoomID)
 	if svc.timer != nil {
 		svc.timer.Cancel(session)
 		svc.timer.CancelReady(sessionID)
