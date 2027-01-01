@@ -35,6 +35,7 @@ import (
 	"github.com/recess/game-server/internal/bot"
 	botadapter "github.com/recess/game-server/internal/bot/adapter"
 	"github.com/recess/game-server/internal/domain/engine"
+	"github.com/recess/game-server/internal/domain/engine/dealrand"
 	"github.com/recess/shared/platform/randutil"
 )
 
@@ -186,9 +187,9 @@ func (a *Adapter) CurrentPlayer(s bot.BotGameState) engine.PlayerID {
 // public count: each rival keeps its tiles owned, hand and stack sizes, and
 // owns its Cursed Forgery with probability tiles owned / 4, placed at
 // random among its unseen tiles. It starts from observer's filtered view,
-// so no hidden tile of the real state survives, and draws a fresh seed for
-// the server's random choices. A view whose counts the game cannot produce
-// is left as it is, like a view that does not decode.
+// so no hidden tile of the real state survives, and draws a fresh deal
+// secret for the server's random choices. A view whose counts the game
+// cannot produce is left as it is, like a view that does not decode.
 func (a *Adapter) Determinize(s bot.BotGameState, observer engine.PlayerID) bot.BotGameState {
 	es := s.EngineState()
 	w, err := decodeWire(a.game.FilterState(es, observer).Data)
@@ -218,7 +219,7 @@ func (a *Adapter) Determinize(s bot.BotGameState, observer engine.PlayerID) bot.
 			w.Stacks[q] = tiles[:stack]
 			w.Hands[q] = sortedHand(tiles[stack:])
 		}
-		w.GameSeed = rng.Int63n(1 << 31)
+		w.DealSecret = dealrand.SecretFromSeed(rng.Int63())
 	})
 	return bot.NewBotState(engine.GameState{CurrentPlayerID: es.CurrentPlayerID, Data: encodeWire(&w)})
 }

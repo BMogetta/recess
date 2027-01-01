@@ -10,6 +10,7 @@ import (
 
 	"github.com/recess/game-server/games"
 	"github.com/recess/game-server/internal/domain/engine"
+	"github.com/recess/game-server/internal/domain/engine/dealrand"
 )
 
 func TestRegistered(t *testing.T) {
@@ -883,8 +884,8 @@ func TestFilterState_HidesSecrets(t *testing.T) {
 	for _, viewer := range []engine.PlayerID{bob, ""} {
 		f := roundtrip(t, game.FilterState(st, viewer))
 		w := wireOf(t, f)
-		if _, ok := f.Data["game_seed"]; ok {
-			t.Fatal("game_seed leaked")
+		if _, ok := f.Data[dealrand.StateKey]; ok {
+			t.Fatal("deal secret leaked")
 		}
 		if len(w.Hands[alice]) != 0 || w.HandCounts[alice] != 3 {
 			t.Fatalf("alice's hand leaked to %q", viewer)

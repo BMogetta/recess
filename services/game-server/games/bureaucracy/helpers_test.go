@@ -6,9 +6,15 @@ import (
 	"testing"
 
 	"github.com/recess/game-server/internal/domain/engine"
+	"github.com/recess/game-server/internal/domain/engine/dealrand"
 )
 
 var game = &Bureaucracy{}
+
+// newSeededGame deals the game whose secret is fixed by seed.
+func newSeededGame(p []engine.Player, seed int64) (engine.GameState, error) {
+	return newGame(p, dealrand.SecretFromSeed(seed))
+}
 
 // pid returns the player ID of seat i.
 func pid(i int) engine.PlayerID { return engine.PlayerID(fmt.Sprintf("p%d", i)) }

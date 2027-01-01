@@ -14,7 +14,7 @@ import (
 func reachable(t *testing.T, visit func(st engine.GameState)) {
 	t.Helper()
 	for seed := int64(0); seed < int64(arena.Sized(6, 2)); seed++ {
-		st, err := newGame(players(3+int(seed%4)), seed)
+		st, err := newSeededGame(players(3+int(seed%4)), seed)
 		if err != nil {
 			t.Fatal(err)
 		}

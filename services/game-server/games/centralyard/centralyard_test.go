@@ -8,6 +8,7 @@ import (
 	"github.com/recess/game-server/internal/bot/arena"
 
 	"github.com/recess/game-server/internal/domain/engine"
+	"github.com/recess/game-server/internal/domain/engine/dealrand"
 )
 
 // ---------------------------------------------------------------------------
@@ -885,8 +886,8 @@ func TestFilterState_HidesWhatPlayersCannotSee(t *testing.T) {
 		}
 	}
 	filtered := game.FilterState(st, alice)
-	if _, ok := filtered.Data["game_seed"]; ok {
-		t.Error("game_seed leaked")
+	if _, ok := filtered.Data[dealrand.StateKey]; ok {
+		t.Error("deal secret leaked")
 	}
 	if !reflect.DeepEqual(roundtrip(t, st), snapshot) {
 		t.Error("FilterState mutated its input")

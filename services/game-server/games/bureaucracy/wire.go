@@ -87,7 +87,9 @@ type wireState struct {
 	Players   []string `json:"players"`
 	Withdrawn []string `json:"withdrawn"`
 	Phase     string   `json:"phase"`
-	GameSeed  int64    `json:"game_seed"`
+	// DealSecret drives the deal and the turn timer's random choices
+	// (dealrand). FilterState removes it for every viewer.
+	DealSecret string `json:"deal_secret"`
 	// Hands hold card ids; FilterState empties every hand but the viewer's.
 	Hands      map[string][]wireCard `json:"hands"`
 	HandCounts map[string]int        `json:"hand_counts"`

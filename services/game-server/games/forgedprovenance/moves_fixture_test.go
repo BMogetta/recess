@@ -15,7 +15,7 @@ func TestMoveFixtures_EngineAppliesThem(t *testing.T) {
 	arena.CheckMoveFixtures(t, arena.MoveFixtureSearch{
 		Game: game,
 		Deal: func(seed int64) (engine.GameState, error) {
-			return newGame(players(3), seed)
+			return newSeededGame(players(3), seed)
 		},
 		Adapter: newSeededAdapter(bot.PersonalityProfile{}, 1),
 	}, arena.LoadMoveFixtures(t))

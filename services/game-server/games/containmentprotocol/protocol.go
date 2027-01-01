@@ -7,11 +7,10 @@ package containmentprotocol
 import (
 	"errors"
 	"fmt"
-	"math/rand"
 
 	"github.com/recess/game-server/games"
 	"github.com/recess/game-server/internal/domain/engine"
-	"github.com/recess/shared/platform/randutil"
+	"github.com/recess/game-server/internal/domain/engine/dealrand"
 )
 
 func init() {
@@ -66,15 +65,11 @@ func (g *Protocol) Init(players []engine.Player) (engine.GameState, error) {
 // players[0] takes the first turn: the lobby has already resolved
 // first_mover_policy, whose default is random (section 3 step 5).
 func (g *Protocol) InitWithSettings(players []engine.Player, settings map[string]string) (engine.GameState, error) {
-	seed, err := randutil.Intn(1 << 31)
-	if err != nil {
-		seed = 0
-	}
-	return newGame(players, settings[SettingVariant], int64(seed))
+	return newGame(players, settings[SettingVariant], dealrand.NewSecret())
 }
 
-// newGame builds the initial state deterministically from seed.
-func newGame(players []engine.Player, variant string, seed int64) (engine.GameState, error) {
+// newGame builds the initial state deterministically from the deal secret.
+func newGame(players []engine.Player, variant string, secret string) (engine.GameState, error) {
 	if len(players) < minPlayers || len(players) > maxPlayers {
 		return engine.GameState{}, fmt.Errorf("containmentprotocol needs 2 to 5 players, got %d", len(players))
 	}
@@ -98,9 +93,8 @@ func newGame(players []engine.Player, variant string, seed int64) (engine.GameSt
 	default:
 		return engine.GameState{}, fmt.Errorf("containmentprotocol: unknown variant %q", variant)
 	}
-	rng := rand.New(rand.NewSource(seed))
-	t := newTable(len(players), colors, newDeck(colors, rng))
-	w := wireState{Players: ids, Variant: variant, GameSeed: seed}
+	t := newTable(len(players), colors, newDeck(colors, dealrand.Rand(secret, "deal", 0)))
+	w := wireState{Players: ids, Variant: variant, DealSecret: secret}
 	writeTable(&w, t)
 	return engine.GameState{CurrentPlayerID: players[0].ID, Data: encodeWire(&w)}, nil
 }
@@ -206,7 +200,7 @@ func (g *Protocol) TimeoutMove(penalty string) map[string]any {
 // stays). Anyone not seated (spectators, playerID == "", and any other
 // caller of the session endpoints) sees no card identity until the game is
 // over: otherwise a player could read their own hand from a second account.
-// Once the game is over every hand is revealed. The shuffle seed is always
+// Once the game is over every hand is revealed. The deal secret is always
 // removed because it would reveal every card.
 func (g *Protocol) FilterState(state engine.GameState, playerID engine.PlayerID) engine.GameState {
 	w, err := decodeWire(state.Data)
@@ -226,8 +220,9 @@ func (g *Protocol) FilterState(state engine.GameState, playerID engine.PlayerID)
 		}
 	}
 	w.Deck = []wireCard{}
+	w.DealSecret = ""
 	data := encodeWire(&w)
-	delete(data, "game_seed")
+	delete(data, dealrand.StateKey)
 	return engine.GameState{CurrentPlayerID: state.CurrentPlayerID, Data: data}
 }
 

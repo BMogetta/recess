@@ -675,7 +675,8 @@ says so (instead of the room's active session).
   secrets outlive the game (`engine.FinishedRedactor`, for example which
   crate a Forged Provenance dealer lost) has every finished state and move
   payload of the three routes passed through its redaction, for every
-  reader, players included.
+  reader, players included. A game's deal secret (`deal_secret`, the key
+  to every shuffle) is removed from every state served, live or finished.
 - Lookup errors fail closed: 503 when user-service cannot be read, 500 when
   the room cannot be read from Postgres.
 

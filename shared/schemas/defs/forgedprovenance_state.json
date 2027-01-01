@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "defs/forgedprovenance_state.json",
   "title": "ForgedProvenanceState",
-  "description": "Filtered view of Forged Provenance engine state sent to clients. Every hand and stack but the viewer's is empty (hand_counts, stack_counts and tile_counts keep the sizes), revealed tiles are public, and last_appraisal.lost_tile is empty unless the viewer was that appraiser. The seed of the server's random choices is never sent. A finished session's replay serves every state in full, except which tile anyone lost: lost_tile stays empty and the hand and stack of a player who owns fewer than four tiles stay empty.",
+  "description": "Filtered view of Forged Provenance engine state sent to clients. Every hand and stack but the viewer's is empty (hand_counts, stack_counts and tile_counts keep the sizes), revealed tiles are public, and last_appraisal.lost_tile is empty unless the viewer was that appraiser. The deal secret behind the server's random choices is never sent. A finished session's replay serves every state in full, except which tile anyone lost: lost_tile stays empty and the hand and stack of a player who owns fewer than four tiles stay empty.",
   "type": "object",
   "properties": {
     "players": {

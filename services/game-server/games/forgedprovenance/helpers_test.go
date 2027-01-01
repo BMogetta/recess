@@ -6,9 +6,15 @@ import (
 	"testing"
 
 	"github.com/recess/game-server/internal/domain/engine"
+	"github.com/recess/game-server/internal/domain/engine/dealrand"
 )
 
 var game = &ForgedProvenance{}
+
+// newSeededGame deals the game whose secret is fixed by seed.
+func newSeededGame(p []engine.Player, seed int64) (engine.GameState, error) {
+	return newGame(p, dealrand.SecretFromSeed(seed))
+}
 
 // pid returns the player ID of seat i.
 func pid(i int) engine.PlayerID { return engine.PlayerID(fmt.Sprintf("p%d", i)) }
@@ -36,7 +42,7 @@ func tiles(ts ...string) []string { return append([]string{}, ts...) }
 // seat 0 the starter.
 func table(t *testing.T, hands, stacks [][]string, current int) engine.GameState {
 	t.Helper()
-	w := wireState{Phase: phasePlacement, Round: 1, GameSeed: 42, Identities: map[string]string{},
+	w := wireState{Phase: phasePlacement, Round: 1, DealSecret: dealrand.SecretFromSeed(42), Identities: map[string]string{},
 		Hands: map[string][]string{}, Stacks: map[string][]string{}}
 	for i := range hands {
 		id := sid(i)

@@ -6,6 +6,7 @@ import (
 	"github.com/recess/game-server/internal/bot"
 	"github.com/recess/game-server/internal/bot/arena"
 	"github.com/recess/game-server/internal/domain/engine"
+	"github.com/recess/game-server/internal/domain/engine/dealrand"
 )
 
 // Harder profiles must beat easier ones. Deals alternate between Base Mode
@@ -19,7 +20,7 @@ func TestTournament_HarderProfilesWin(t *testing.T) {
 			if seed%2 == 1 {
 				mode = ModeOrders
 			}
-			return newGame(players, mode, seed)
+			return newGame(players, mode, dealrand.SecretFromSeed(seed))
 		},
 		NewAdapter: func(p bot.PersonalityProfile) bot.BotAdapter { return NewAdapterWithProfile(p) },
 		Pairs:      10,

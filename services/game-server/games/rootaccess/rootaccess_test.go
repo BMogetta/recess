@@ -1156,8 +1156,8 @@ func TestApplyMove_DoesNotMutateInputState(t *testing.T) {
 	}
 }
 
-// Regression: the deck order, the face-down set-aside card and the shuffle
-// seed let any viewer rebuild the other hands by elimination.
+// Regression: the deck order, the face-down set-aside card and the deal
+// secret let any viewer rebuild the other hands by elimination.
 func TestFilterState_HidesDeckOrderSetAsideAndSeed(t *testing.T) {
 	state := mustInit(t, "p1", "p2")
 	deckLen := len(getStringSlice(t, roundtrip(t, state), "deck"))
@@ -1167,7 +1167,7 @@ func TestFilterState_HidesDeckOrderSetAsideAndSeed(t *testing.T) {
 
 	for _, viewer := range []engine.PlayerID{"p1", ""} {
 		filtered := roundtrip(t, game.FilterState(state, viewer))
-		for _, key := range []string{"game_seed", "set_aside_face_down"} {
+		for _, key := range []string{"deal_secret", "set_aside_face_down"} {
 			if _, ok := filtered.Data[key]; ok {
 				t.Errorf("viewer %q: %s must not be visible", viewer, key)
 			}
@@ -1185,7 +1185,7 @@ func TestFilterState_HidesDeckOrderSetAsideAndSeed(t *testing.T) {
 			t.Errorf("viewer %q: deck_count = %v, want %d", viewer, filtered.Data["deck_count"], deckLen)
 		}
 	}
-	if _, ok := state.Data["game_seed"]; !ok {
+	if _, ok := state.Data["deal_secret"]; !ok {
 		t.Error("FilterState must not mutate the source state")
 	}
 }

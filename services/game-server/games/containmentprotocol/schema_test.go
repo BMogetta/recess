@@ -22,7 +22,7 @@ func TestFilterState_MatchesSharedSchema(t *testing.T) {
 	if err := json.Unmarshal(raw, &schema); err != nil {
 		t.Fatalf("decode schema: %v", err)
 	}
-	start, _ := newGame(players(3), VariantAdvanced, 11)
+	start, _ := newSeededGame(players(3), VariantAdvanced, 11)
 	mid := mustApply(t, start, pid(0), valueClue(pid(1), int(tableOf(t, start).Hands[1][0].Value)))
 	mid = mustApply(t, mid, pid(1), play(tableOf(t, mid).Hands[1][0].ID))
 	for _, st := range []map[string]any{start.Data, mid.Data} {

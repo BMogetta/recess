@@ -6,12 +6,14 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/alicebob/miniredis/v2"
 	"github.com/google/uuid"
 	"github.com/recess/game-server/games/forgedprovenance"
 	"github.com/recess/game-server/internal/domain/engine"
+	"github.com/recess/game-server/internal/domain/engine/dealrand"
 	"github.com/recess/game-server/internal/domain/lobby"
 	"github.com/recess/game-server/internal/domain/runtime"
 	"github.com/recess/game-server/internal/platform/api"
@@ -152,11 +154,11 @@ func (f redactionFixture) readers() []uuid.UUID {
 }
 
 // assertNoFinishedSecret fails when a Forged Provenance state names a lost
-// tile, carries the seed, or shows the tiles of a player who lost one.
+// tile, carries the deal secret, or shows the tiles of a player who lost one.
 func assertNoFinishedSecret(t *testing.T, where string, data map[string]any) {
 	t.Helper()
-	if _, ok := data["game_seed"]; ok {
-		t.Errorf("%s: the seed is served", where)
+	if _, ok := data["deal_secret"]; ok {
+		t.Errorf("%s: the deal secret is served", where)
 	}
 	if a, ok := data["last_appraisal"].(map[string]any); ok && a["lost_tile"] != "" {
 		t.Errorf("%s: the lost tile is served: %v", where, a["lost_tile"])
@@ -305,6 +307,67 @@ func TestFinishedRedaction_OtherGamesReplayAsStored(t *testing.T) {
 		if p := f.eventMovePayload(t, caller); p["secret"] != "alice-kept" || p["card"] != "x" {
 			t.Errorf("event payload changed: %v", p)
 		}
+	}
+}
+
+// TestDealSecret_NeverServed checks that the deal secret a game keeps in its
+// state (dealrand.StateKey) is never served: not in the session state, and
+// not in a move's state_after while the session runs or once it is a replay,
+// for a game without engine.FinishedRedactor too.
+func TestDealSecret_NeverServed(t *testing.T) {
+	f := newHistoryFixture(t)
+	ctx := context.Background()
+	const secret = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef" // gitleaks:allow (test fixture, not a secret)
+	withSecret, _ := json.Marshal(engine.GameState{
+		CurrentPlayerID: engine.PlayerID(f.alice.String()),
+		Data: map[string]any{
+			"hands":           map[string]any{f.alice.String(): []any{"a"}, f.bob.String(): []any{"b"}},
+			dealrand.StateKey: secret,
+		},
+	})
+	if _, err := f.store.RecordMove(ctx, store.RecordMoveParams{
+		SessionID: f.sessionID, PlayerID: f.bob, Payload: []byte(`{}`), StateAfter: withSecret, MoveNumber: 2,
+	}); err != nil {
+		t.Fatalf("record move: %v", err)
+	}
+	live, err := f.store.CreateGameSession(ctx, f.roomID, "hidden", withSecret, nil, store.SessionModeCasual)
+	if err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+	assertNoSecret := func(where string, body string) {
+		t.Helper()
+		if strings.Contains(body, secret) || strings.Contains(body, dealrand.StateKey) {
+			t.Errorf("%s serves the deal secret", where)
+		}
+	}
+	decodedHistory := func(caller uuid.UUID) string {
+		t.Helper()
+		w := getJSON(t, f.router, "/api/v1/sessions/"+f.sessionID.String()+"/history", caller)
+		var moves []struct {
+			StateAfter string `json:"state_after"`
+		}
+		if err := json.NewDecoder(w.Body).Decode(&moves); err != nil || len(moves) != 2 {
+			t.Fatalf("decode history: %v (len %d)", err, len(moves))
+		}
+		raw, err := base64.StdEncoding.DecodeString(moves[1].StateAfter)
+		if err != nil || len(raw) == 0 {
+			t.Fatalf("state_after: %v (len %d)", err, len(raw))
+		}
+		return string(raw)
+	}
+
+	assertNoSecret("active history", decodedHistory(f.alice))
+	w := getJSON(t, f.router, "/api/v1/sessions/"+live.ID.String(), f.alice)
+	if w.Code != http.StatusOK {
+		t.Fatalf("get session: %d %s", w.Code, w.Body.String())
+	}
+	assertNoSecret("session state", w.Body.String())
+
+	if err := f.store.FinishSession(ctx, f.sessionID); err != nil {
+		t.Fatalf("finish session: %v", err)
+	}
+	for _, caller := range []uuid.UUID{f.alice, f.bob, uuid.New()} {
+		assertNoSecret("finished history", decodedHistory(caller))
 	}
 }
 

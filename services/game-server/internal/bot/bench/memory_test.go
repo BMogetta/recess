@@ -67,13 +67,14 @@ func worldsHash(t *testing.T, g bench.Game, values bench.Values, seed int64, sta
 }
 
 // The memory axis must not change a bot with full memory: these hashes
-// were recorded before the axis existed, and memory = 1 (or no memory
-// parameter at all) must sample exactly the same worlds from the same seed.
+// were recorded before the axis existed (and again when deals moved to the
+// deal secret), and memory = 1 (or no memory parameter at all) must sample
+// exactly the same worlds from the same seed.
 func TestDeterminize_FullMemoryReplaysTheWorldsOfBeforeTheAxis(t *testing.T) {
 	golden := map[string]string{
-		"borderwatch": "5ece5a0112eab12cf99a308299d034b18c15ef31a870ab196ba1b2df07988086", // gitleaks:allow (world hash, not a secret)
-		"centralyard": "7894cad5a9571b1aafed9b10cf6e0164376b51980194660b23bbfdc5cb10fbc6", // gitleaks:allow (world hash, not a secret)
-		"rootaccess":  "9e31dc49e50151ab934c5c2b950d7db9364c7f14c4bf76a333796f49fabaa7c6", // gitleaks:allow (world hash, not a secret)
+		"borderwatch": "2b00acdb3e3db165493f422f339b208f9aa380f1f4a4ad564a028f9f9f2a2b2d", // gitleaks:allow (world hash, not a secret)
+		"centralyard": "fdef5dff673b734749922b7d3d0820aac3ce68a13d2e5ca8977472bbdd24358e", // gitleaks:allow (world hash, not a secret)
+		"rootaccess":  "d555f24812ed8388da7074417436fd22ea0e5236838e05a91a318a5a0fca56bf", // gitleaks:allow (world hash, not a secret)
 	}
 	for game, want := range golden {
 		t.Run(game, func(t *testing.T) {

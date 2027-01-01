@@ -295,7 +295,6 @@ func handleGetSessionEvents(ev *events.Store, st store.Store, rt *runtime.Servic
 			writeError(w, http.StatusInternalServerError, "failed to get events")
 			return
 		}
-		redact := session.FinishedAt != nil && rt.RedactsFinished(session.GameID)
 		dtos := make([]SessionEventDTO, len(evts))
 		for i, e := range evts {
 			dtos[i] = sessionEventToDTO(e)
@@ -305,7 +304,7 @@ func handleGetSessionEvents(ev *events.Store, st store.Store, rt *runtime.Servic
 				dtos[i].Payload = mapEventMovePayload(dtos[i].Payload, func(p map[string]any) map[string]any {
 					return rt.FilterMovePayload(session.GameID, p, mover, callerID)
 				})
-			case redact:
+			case session.FinishedAt != nil:
 				dtos[i].Payload = mapEventMovePayload(dtos[i].Payload, func(p map[string]any) map[string]any {
 					return rt.RedactFinishedMovePayload(session.GameID, p)
 				})
@@ -480,9 +479,8 @@ func handleRematch(lobbySvc *lobby.Service, rt *runtime.Service, hub *ws.Hub) ht
 // move's state_after goes through the game's StateFilter and each payload
 // through its MovePayloadFilter for the caller, so hidden information (other
 // players' hands, cards kept or returned) does not leak mid-game. Finished
-// sessions return everything so replays can show it, except what the game's
-// FinishedRedactor keeps secret for good; a game without one is served
-// exactly as stored.
+// sessions return everything so replays can show it, except the deal secret
+// and what the game's FinishedRedactor keeps secret for good.
 func handleGetSessionHistory(st store.Store, rt *runtime.Service, lobbySvc *lobby.Service) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		sessionID, err := uuid.Parse(chi.URLParam(r, "sessionID"))
@@ -516,7 +514,6 @@ func handleGetSessionHistory(st store.Store, rt *runtime.Service, lobbySvc *lobb
 			writeError(w, http.StatusInternalServerError, "failed to get history")
 			return
 		}
-		redact := session.FinishedAt != nil && rt.RedactsFinished(session.GameID)
 		dtos := make([]MoveDTO, len(moves))
 		for i, m := range moves {
 			dtos[i] = moveToDTO(m)
@@ -528,7 +525,7 @@ func handleGetSessionHistory(st store.Store, rt *runtime.Service, lobbySvc *lobb
 				if p, ok := dtos[i].Payload.(map[string]any); ok {
 					dtos[i].Payload = rt.FilterMovePayload(session.GameID, p, m.PlayerID, callerID)
 				}
-			case redact:
+			case session.FinishedAt != nil:
 				dtos[i].StateAfter = stateAfterView(m.StateAfter, func(s engine.GameState) engine.GameState {
 					return rt.RedactFinishedState(session.GameID, s)
 				})

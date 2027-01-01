@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/recess/game-server/internal/domain/engine"
+	"github.com/recess/game-server/internal/domain/engine/dealrand"
 )
 
 func TestSetup_DealsEveryCardAsEvenlyAsPossible(t *testing.T) {
@@ -17,7 +18,7 @@ func TestSetup_DealsEveryCardAsEvenlyAsPossible(t *testing.T) {
 		6: {11, 11, 11, 11, 10, 10},
 	}
 	for n := 2; n <= 6; n++ {
-		st, err := newGame(players(n), 7)
+		st, err := newSeededGame(players(n), 7)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -55,9 +56,9 @@ func TestSetup_DealsEveryCardAsEvenlyAsPossible(t *testing.T) {
 }
 
 func TestSetup_SeededAndBounded(t *testing.T) {
-	a, _ := newGame(players(4), 3)
-	b, _ := newGame(players(4), 3)
-	c, _ := newGame(players(4), 4)
+	a, _ := newSeededGame(players(4), 3)
+	b, _ := newSeededGame(players(4), 3)
+	c, _ := newSeededGame(players(4), 4)
 	if !reflect.DeepEqual(a.Data, b.Data) {
 		t.Error("the same seed dealt two different games")
 	}
@@ -65,12 +66,12 @@ func TestSetup_SeededAndBounded(t *testing.T) {
 		t.Error("two seeds dealt the same hands")
 	}
 	for _, n := range []int{1, 7} {
-		if _, err := newGame(players(n), 1); err == nil {
+		if _, err := newSeededGame(players(n), 1); err == nil {
 			t.Errorf("%d players accepted", n)
 		}
 	}
 	dup := []engine.Player{{ID: "x"}, {ID: "x"}}
-	if _, err := newGame(dup, 1); err == nil {
+	if _, err := newSeededGame(dup, 1); err == nil {
 		t.Error("duplicate players accepted")
 	}
 	if game.MinPlayers() != 2 || game.MaxPlayers() != 6 || game.ID() != "bureaucracy" {
@@ -238,11 +239,11 @@ func TestEnd_EmptyHandOnlyWhenStarting(t *testing.T) {
 }
 
 func TestFilterState_HidesHandsRemovedAndSeed(t *testing.T) {
-	st, _ := newGame(players(2), 5)
+	st, _ := newSeededGame(players(2), 5)
 	for _, viewer := range []engine.PlayerID{pid(0), pid(1), ""} {
 		v := roundtrip(t, game.FilterState(st, viewer))
 		w := wireOf(t, v)
-		if _, ok := v.Data["game_seed"]; ok {
+		if _, ok := v.Data[dealrand.StateKey]; ok {
 			t.Errorf("viewer %q sees the seed", viewer)
 		}
 		if len(w.Removed) != 0 || w.RemovedCount != twoPlayerRemoved {
@@ -374,7 +375,7 @@ func TestTimeout_OfferedCardFollowsTheHand(t *testing.T) {
 	picks := map[int]int{}
 	types := map[int]int{}
 	for i := range draws {
-		w.GameSeed = int64(i) * 7919
+		w.DealSecret = dealrand.SecretFromSeed(int64(i))
 		w.RoundsPlayed = i % 5
 		a := w.timeoutAction("p0")
 		if a.kind != ActionOffer || a.to != "p1" {

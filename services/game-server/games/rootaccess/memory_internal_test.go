@@ -6,19 +6,17 @@ import (
 
 	"github.com/recess/game-server/internal/bot"
 	"github.com/recess/game-server/internal/domain/engine"
+	"github.com/recess/game-server/internal/domain/engine/dealrand"
 )
 
 // playedState deals seed and plays random legal moves until some card has
 // been discarded, so there is history to forget.
 func playedState(t *testing.T, seed int64) engine.GameState {
 	t.Helper()
-	g := &RootAccess{}
-	st, err := g.Init([]engine.Player{{ID: "p1"}, {ID: "p2"}})
+	st, err := newGame([]engine.Player{{ID: "p1"}, {ID: "p2"}}, dealrand.SecretFromSeed(seed))
 	if err != nil {
 		t.Fatal(err)
 	}
-	st.Data["game_seed"] = int(seed)
-	st = dealRound(st, getStringSlice(st.Data, "players"), "p1")
 	walker := New()
 	rng := rand.New(rand.NewSource(seed))
 	discards := func() int {
@@ -37,7 +35,7 @@ func playedState(t *testing.T, seed int64) engine.GameState {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if st, err = g.ApplyMove(st, engine.Move{PlayerID: st.CurrentPlayerID, Payload: p}); err != nil {
+		if st, err = (&RootAccess{}).ApplyMove(st, engine.Move{PlayerID: st.CurrentPlayerID, Payload: p}); err != nil {
 			t.Fatal(err)
 		}
 	}

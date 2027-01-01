@@ -56,7 +56,7 @@ type wireState struct {
 	Mode           string               `json:"mode"`
 	HandLimit      int                  `json:"hand_limit"`
 	Phase          string               `json:"phase"`
-	GameSeed       int64                `json:"game_seed"`
+	DealSecret     string               `json:"deal_secret"`
 	Turn           int                  `json:"turn"`
 	Seq            int                  `json:"seq"`
 	Posts          []wirePost           `json:"posts"`

@@ -6,6 +6,7 @@ import (
 	"github.com/recess/game-server/internal/bot"
 	"github.com/recess/game-server/internal/bot/arena"
 	"github.com/recess/game-server/internal/domain/engine"
+	"github.com/recess/game-server/internal/domain/engine/dealrand"
 )
 
 // The frontend builds every move in testdata/moves.json with the renderer's
@@ -15,7 +16,7 @@ func TestMoveFixtures_EngineAppliesThem(t *testing.T) {
 	arena.CheckMoveFixtures(t, arena.MoveFixtureSearch{
 		Game: game,
 		Deal: func(seed int64) (engine.GameState, error) {
-			return newMatch(twoPlayers(), "", seed)
+			return newMatch(twoPlayers(), "", dealrand.SecretFromSeed(seed))
 		},
 		Adapter: newSeededAdapter(bot.PersonalityProfile{}, 1),
 	}, arena.LoadMoveFixtures(t))

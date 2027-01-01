@@ -468,7 +468,7 @@ func TestDeterminize_ReadsOnlyWhatTheObserverSees(t *testing.T) {
 
 	realDeck := getDeck(full)
 	realFaceDown, _ := full.Data["set_aside_face_down"].(string)
-	realSeed := full.Data["game_seed"]
+	realSeed := full.Data["deal_secret"]
 	realOpp := getAdapterHand(full, "p2")[0]
 
 	for name, view := range map[string]engine.GameState{"full": full, "filtered": filtered} {
@@ -488,8 +488,8 @@ func TestDeterminize_ReadsOnlyWhatTheObserverSees(t *testing.T) {
 			if faceDown == "" {
 				t.Fatalf("%s: the face-down card is missing", name)
 			}
-			if ds.Data["game_seed"] == realSeed {
-				t.Fatalf("%s: the real shuffle seed survived determinization", name)
+			if ds.Data["deal_secret"] == realSeed {
+				t.Fatalf("%s: the real deal secret survived determinization", name)
 			}
 			oppCards[opp[0]] = true
 			faceDowns[faceDown] = true

@@ -15,7 +15,7 @@ import (
 func TestClone_MatchesJSONAndSharesNothing(t *testing.T) {
 	a := NewAdapter()
 	for seed := int64(0); seed < int64(arena.Sized(6, 2)); seed++ {
-		st, err := newGame(players(2+int(seed%5)), seed)
+		st, err := newSeededGame(players(2+int(seed%5)), seed)
 		if err != nil {
 			t.Fatal(err)
 		}

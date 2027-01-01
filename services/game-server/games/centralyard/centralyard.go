@@ -6,11 +6,10 @@ package centralyard
 import (
 	"errors"
 	"fmt"
-	"math/rand"
 
 	"github.com/recess/game-server/games"
 	"github.com/recess/game-server/internal/domain/engine"
-	"github.com/recess/shared/platform/randutil"
+	"github.com/recess/game-server/internal/domain/engine/dealrand"
 )
 
 func init() {
@@ -58,15 +57,11 @@ func (g *CentralYard) Init(players []engine.Player) (engine.GameState, error) {
 // setting. players[0] takes the first turn of round 1: the lobby has already
 // resolved first_mover_policy, whose default is random (section 3 step 9).
 func (g *CentralYard) InitWithSettings(players []engine.Player, settings map[string]string) (engine.GameState, error) {
-	seed, err := randutil.Intn(1 << 31)
-	if err != nil {
-		seed = 0
-	}
-	return newMatch(players, settings[SettingMatchMode], int64(seed))
+	return newMatch(players, settings[SettingMatchMode], dealrand.NewSecret())
 }
 
-// newMatch builds the initial state deterministically from seed.
-func newMatch(players []engine.Player, mode string, seed int64) (engine.GameState, error) {
+// newMatch builds the initial state deterministically from the deal secret.
+func newMatch(players []engine.Player, mode string, secret string) (engine.GameState, error) {
 	if len(players) != 2 {
 		return engine.GameState{}, fmt.Errorf("centralyard requires exactly 2 players, got %d", len(players))
 	}
@@ -87,7 +82,7 @@ func newMatch(players []engine.Player, mode string, seed int64) (engine.GameStat
 		Seals:      map[string]int{ids[0]: 0, ids[1]: 0},
 		Round:      1,
 		Phase:      phasePlaying,
-		GameSeed:   seed,
+		DealSecret: secret,
 		Rounds:     []wireRound{},
 	}
 	startRound(&w, 0)
@@ -102,10 +97,10 @@ func sealsToWin(mode string) int {
 }
 
 // startRound deals a fresh round for w.Round with starter taking the first
-// turn. Each round's shuffle derives from game_seed and the round number, so
+// turn. Each round's shuffle derives from the deal secret and the round number, so
 // the same initial state plus the move log reproduces every later state.
 func startRound(w *wireState, starter int) {
-	rng := rand.New(rand.NewSource(w.GameSeed*1000 + int64(w.Round)))
+	rng := dealrand.Rand(w.DealSecret, "round", w.Round)
 	t := newRoundTable(rng)
 	writeTable(w, &t)
 	w.RoundStarter = w.Players[starter]
@@ -329,7 +324,7 @@ func (g *CentralYard) TimeoutMove(penalty string) map[string]any {
 // hand (the count stays), the Supply Deck order (the count stays) and the
 // values of Bonus Tokens, both in the stacks and earned ones, until the
 // round is revealed. Spectators (playerID == "") see no hand at all. The
-// shuffle seed is always removed because it would reveal every deal.
+// deal secret is always removed because it would reveal every deal.
 func (g *CentralYard) FilterState(state engine.GameState, playerID engine.PlayerID) engine.GameState {
 	w, err := decodeWire(state.Data)
 	if err != nil {
@@ -347,7 +342,7 @@ func (g *CentralYard) FilterState(state engine.GameState, playerID engine.Player
 		}
 	}
 	w.Deck = []string{}
-	w.GameSeed = 0
+	w.DealSecret = ""
 	for tier := range w.BonusStacks {
 		w.BonusStacks[tier] = []int{}
 	}
@@ -360,7 +355,7 @@ func (g *CentralYard) FilterState(state engine.GameState, playerID engine.Player
 		}
 	}
 	data := encodeWire(&w)
-	delete(data, "game_seed")
+	delete(data, dealrand.StateKey)
 	return engine.GameState{CurrentPlayerID: state.CurrentPlayerID, Data: data}
 }
 

@@ -9,18 +9,18 @@
 // own tiles and the tiles already revealed; FilterMovePayload hides which
 // tile a move placed or discarded; nothing here logs. After the game,
 // RedactFinishedState and RedactFinishedMovePayload keep which tile anyone
-// lost (and the seed) out of the replay for good.
+// lost (and the deal secret) out of the replay for good.
 package forgedprovenance
 
 import (
 	"errors"
 	"fmt"
-	"math/rand"
+	"math/rand/v2"
 	"slices"
 
 	"github.com/recess/game-server/games"
 	"github.com/recess/game-server/internal/domain/engine"
-	"github.com/recess/shared/platform/randutil"
+	"github.com/recess/game-server/internal/domain/engine/dealrand"
 )
 
 func init() {
@@ -68,20 +68,16 @@ func (g *ForgedProvenance) MaxPlayers() int { return maxPlayers }
 // Init sets up a new game. players[0] starts the first round: the lobby has
 // already resolved first_mover_policy, whose default is random (section 4).
 func (g *ForgedProvenance) Init(players []engine.Player) (engine.GameState, error) {
-	seed, err := randutil.Intn(1 << 31)
-	if err != nil {
-		seed = 0
-	}
-	return newGame(players, int64(seed))
+	return newGame(players, dealrand.NewSecret())
 }
 
-// newGame builds the initial state; seed drives every random choice the
-// server makes later.
-func newGame(players []engine.Player, seed int64) (engine.GameState, error) {
+// newGame builds the initial state; the deal secret drives every random
+// choice the server makes later.
+func newGame(players []engine.Player, secret string) (engine.GameState, error) {
 	if len(players) < minPlayers || len(players) > maxPlayers {
 		return engine.GameState{}, fmt.Errorf("forged provenance needs %d to %d players, got %d", minPlayers, maxPlayers, len(players))
 	}
-	w := wireState{GameSeed: seed, Identities: map[string]string{}, Hands: map[string][]string{}}
+	w := wireState{DealSecret: secret, Identities: map[string]string{}, Hands: map[string][]string{}}
 	for i, p := range players {
 		id := string(p.ID)
 		if id == "" || slices.Contains(w.Players, id) {
@@ -438,7 +434,7 @@ func (w *wireState) endAppraisal(success bool, forgeryOwner string) string {
 		// One kind left: nothing to choose.
 		return w.loseTile(a, hand[0], true)
 	}
-	return w.loseTile(a, hand[w.rng(0).Intn(len(hand))], false)
+	return w.loseTile(a, hand[w.rng("loss").IntN(len(hand))], false)
 }
 
 // returnTiles puts every stacked and revealed tile back in its owner's
@@ -502,10 +498,10 @@ func (w *wireState) end(winner, reason string) string {
 }
 
 // rng returns the random source for one server choice of this round:
-// salt tells the choices of a round apart. It derives from the hidden game
-// seed, so a replay of the move log reproduces every choice.
-func (w *wireState) rng(salt int64) *rand.Rand {
-	return rand.New(rand.NewSource(w.GameSeed*7919 + int64(w.Round)*101 + salt))
+// purpose tells the choices of a round apart. It derives from the hidden
+// deal secret, so a replay of the move log reproduces every choice.
+func (w *wireState) rng(purpose string) *rand.Rand {
+	return dealrand.Rand(w.DealSecret, purpose, w.Round)
 }
 
 // timeoutAction is what the turn timer plays for p (section 9): a tile at
@@ -514,16 +510,19 @@ func (w *wireState) rng(salt int64) *rand.Rand {
 // the next rival stack clockwise in the appraisal and the next seat when
 // choosing a starter.
 func (w *wireState) timeoutAction(p string) action {
-	pick := func() string {
+	// Each phase draws from its own stream: the opening and the discard of
+	// one round may see the same hand, and a shared stream would discard
+	// the tile the timer opened with.
+	pick := func(phase string) string {
 		hand := w.Hands[p]
 		if len(hand) == 0 {
 			return tileRelic
 		}
-		return hand[w.rng(int64(1+slices.Index(w.Players, p))).Intn(len(hand))]
+		return hand[w.rng("timeout:"+phase+":"+p).IntN(len(hand))]
 	}
 	switch w.Phase {
 	case phaseOpening:
-		return action{kind: ActionPlace, tile: pick()}
+		return action{kind: ActionPlace, tile: pick(phaseOpening)}
 	case phasePlacement:
 		return action{kind: ActionBid, amount: 1}
 	case phaseBidding:
@@ -537,7 +536,7 @@ func (w *wireState) timeoutAction(p string) action {
 			}
 		}
 	case phaseDiscard:
-		return action{kind: ActionDiscard, tile: pick()}
+		return action{kind: ActionDiscard, tile: pick(phaseDiscard)}
 	case phaseChooseStarter:
 		return action{kind: ActionChooseStarter, player: nextLive(w, w.Players, p)}
 	}
@@ -685,8 +684,8 @@ func (g *ForgedProvenance) Withdraw(state engine.GameState, playerID engine.Play
 
 // FilterState hides what section 3 says a player cannot see: every other
 // player's hand and face-down stack (the counts stay), which tile the last
-// appraiser lost unless the viewer is that appraiser, and the seed of the
-// server's random choices. Spectators (playerID == "") see no tile that is
+// appraiser lost unless the viewer is that appraiser, and the deal secret
+// behind the server's random choices. Spectators (playerID == "") see no tile that is
 // not face up.
 func (g *ForgedProvenance) FilterState(state engine.GameState, playerID engine.PlayerID) engine.GameState {
 	w, err := decodeWire(state.Data)
@@ -707,9 +706,9 @@ func (g *ForgedProvenance) FilterState(state engine.GameState, playerID engine.P
 	if a := w.LastAppraisal; a != nil && (viewer == "" || a.Appraiser != viewer) {
 		a.LostTile = ""
 	}
-	w.GameSeed = 0
+	w.DealSecret = ""
 	data := encodeWire(&w)
-	delete(data, "game_seed")
+	delete(data, dealrand.StateKey)
 	return engine.GameState{CurrentPlayerID: state.CurrentPlayerID, Data: data}
 }
 
@@ -738,7 +737,7 @@ func withoutTile(payload map[string]any) map[string]any {
 
 // RedactFinishedState hides from a finished session's replay what stays
 // secret after the game (section 11, decision 10): which tile each player
-// lost and the seed of the server's random choices. Which tile was lost
+// lost and the deal secret behind the server's random choices. Which tile was lost
 // also shows in the loser's later hand and stack, so a player who owns
 // fewer than four tiles has both emptied (the counts stay). A full set is
 // always the public three relics and one forgery (newGame), so showing it
@@ -762,9 +761,9 @@ func (g *ForgedProvenance) RedactFinishedState(state engine.GameState) engine.Ga
 	if a := w.LastAppraisal; a != nil {
 		a.LostTile = ""
 	}
-	w.GameSeed = 0
+	w.DealSecret = ""
 	data := encodeWire(&w)
-	delete(data, "game_seed")
+	delete(data, dealrand.StateKey)
 	return engine.GameState{CurrentPlayerID: state.CurrentPlayerID, Data: data}
 }
 

@@ -284,6 +284,15 @@ func TestStartGame(t *testing.T) {
 	if w.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
 	}
+	// The response is the session without its state: players load their own
+	// view of it through the session endpoint.
+	var body map[string]any
+	if err := json.NewDecoder(w.Body).Decode(&body); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := body["state"]; ok || body["id"] == nil {
+		t.Errorf("start response: want the session without state, got %v", body)
+	}
 }
 
 func TestListPlayerSessions_Empty(t *testing.T) {

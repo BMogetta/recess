@@ -7,11 +7,10 @@ package borderwatch
 import (
 	"errors"
 	"fmt"
-	"math/rand"
 
 	"github.com/recess/game-server/games"
 	"github.com/recess/game-server/internal/domain/engine"
-	"github.com/recess/shared/platform/randutil"
+	"github.com/recess/game-server/internal/domain/engine/dealrand"
 )
 
 func init() {
@@ -53,15 +52,11 @@ func (g *Borderwatch) Init(players []engine.Player) (engine.GameState, error) {
 // setting. players[0] moves first: the lobby has already resolved
 // first_mover_policy, whose default is random (section 3 step 5).
 func (g *Borderwatch) InitWithSettings(players []engine.Player, settings map[string]string) (engine.GameState, error) {
-	seed, err := randutil.Intn(1 << 31)
-	if err != nil {
-		seed = 0
-	}
-	return newGame(players, settings[SettingGameMode], int64(seed))
+	return newGame(players, settings[SettingGameMode], dealrand.NewSecret())
 }
 
-// newGame builds the initial state deterministically from seed.
-func newGame(players []engine.Player, mode string, seed int64) (engine.GameState, error) {
+// newGame builds the initial state deterministically from the deal secret.
+func newGame(players []engine.Player, mode string, secret string) (engine.GameState, error) {
 	if len(players) != 2 {
 		return engine.GameState{}, fmt.Errorf("borderwatch requires exactly 2 players, got %d", len(players))
 	}
@@ -74,10 +69,10 @@ func newGame(players []engine.Player, mode string, seed int64) (engine.GameState
 	if mode != ModeBase && mode != ModeOrders {
 		return engine.GameState{}, fmt.Errorf("borderwatch: unknown game mode %q", mode)
 	}
-	t := newTable(mode == ModeOrders, rand.New(rand.NewSource(seed)))
+	t := newTable(mode == ModeOrders, dealrand.Rand(secret, "deal", 0))
 	w := wireState{
-		Players:  []string{string(players[0].ID), string(players[1].ID)},
-		GameSeed: seed,
+		Players:    []string{string(players[0].ID), string(players[1].ID)},
+		DealSecret: secret,
 	}
 	writeTable(&w, &t)
 	return engine.GameState{CurrentPlayerID: players[0].ID, Data: encodeWire(&w)}, nil
@@ -216,7 +211,7 @@ func (g *Borderwatch) TimeoutMove(penalty string) map[string]any {
 // FilterState hides what section 1 says a player cannot see: the opponent's
 // hand (counts stay), both deck orders (counts stay), the opponent's Scout
 // Report draws and its knowledge of the deck tops. Spectators
-// (playerID == "") see no hand at all. The shuffle seed is always removed
+// (playerID == "") see no hand at all. The deal secret is always removed
 // because it would reveal every deal. Claimability and formation hints are
 // computed from public information only, so every viewer keeps them.
 func (g *Borderwatch) FilterState(state engine.GameState, playerID engine.PlayerID) engine.GameState {
@@ -240,9 +235,9 @@ func (g *Borderwatch) FilterState(state engine.GameState, playerID engine.Player
 		w.ScoutDrawn = []string{}
 	}
 	w.Decks = wireDecks{Troop: []string{}, Order: []string{}}
-	w.GameSeed = 0
+	w.DealSecret = ""
 	data := encodeWire(&w)
-	delete(data, "game_seed")
+	delete(data, dealrand.StateKey)
 	return engine.GameState{CurrentPlayerID: state.CurrentPlayerID, Data: data}
 }
 

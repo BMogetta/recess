@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/recess/game-server/internal/domain/engine"
+	"github.com/recess/game-server/internal/domain/engine/dealrand"
 )
 
 func TestInit_SetsUpEveryPlayer(t *testing.T) {
@@ -44,7 +45,7 @@ func TestInit_SetsUpEveryPlayer(t *testing.T) {
 }
 
 func TestOpening_IsSimultaneous(t *testing.T) {
-	st, _ := newGame(players(3), 1)
+	st, _ := newSeededGame(players(3), 1)
 	// Seat 2 may commit before seat 0: the order does not matter.
 	if err := game.ValidateMove(st, move(pid(2), place(F))); err != nil {
 		t.Fatal(err)
@@ -80,7 +81,7 @@ func TestOpening_RefusesATileNotInHand(t *testing.T) {
 
 func mustNew(t *testing.T, n int) engine.GameState {
 	t.Helper()
-	st, err := newGame(players(n), 7)
+	st, err := newSeededGame(players(n), 7)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -264,7 +265,7 @@ func TestFailure_RivalForgeryLosesARandomTile(t *testing.T) {
 	lost := map[string]int{}
 	for seed := int64(0); seed < 40; seed++ {
 		st := table(t, hands, stacks, 0)
-		st = edit(t, st, pid(0), func(w *wireState) { w.GameSeed = seed })
+		st = edit(t, st, pid(0), func(w *wireState) { w.DealSecret = dealrand.SecretFromSeed(seed) })
 		st = mustApply(t, st, pid(0), bid(2))
 		st = mustApply(t, st, pid(1), pass())
 		st = mustApply(t, st, pid(2), pass())
@@ -276,7 +277,7 @@ func TestFailure_RivalForgeryLosesARandomTile(t *testing.T) {
 		lost[w.LastAppraisal.LostTile]++
 		// The same seed picks the same tile: a replay reproduces it.
 		again := table(t, hands, stacks, 0)
-		again = edit(t, again, pid(0), func(w *wireState) { w.GameSeed = seed })
+		again = edit(t, again, pid(0), func(w *wireState) { w.DealSecret = dealrand.SecretFromSeed(seed) })
 		again = mustApply(t, again, pid(0), bid(2))
 		again = mustApply(t, again, pid(1), pass())
 		again = mustApply(t, again, pid(2), pass())
@@ -419,8 +420,8 @@ func TestFilterState_HidesRivalTilesAndKeepsCounts(t *testing.T) {
 		if len(v.Reveals) != 2 || v.Reveals[1] != (wireReveal{Owner: sid(2), Tile: R}) {
 			t.Fatalf("viewer %q reveals %+v", viewer, v.Reveals)
 		}
-		if _, ok := game.FilterState(st, viewer).Data["game_seed"]; ok {
-			t.Fatalf("viewer %q sees the seed", viewer)
+		if _, ok := game.FilterState(st, viewer).Data[dealrand.StateKey]; ok {
+			t.Fatalf("viewer %q sees the deal secret", viewer)
 		}
 	}
 }
@@ -453,8 +454,8 @@ func TestRedactFinishedState_HidesEveryLossAndTheSeed(t *testing.T) {
 	// The redaction also runs on a reader's filtered view.
 	for name, in := range map[string]engine.GameState{"stored": st, "own view": game.FilterState(st, pid(0))} {
 		out := game.RedactFinishedState(roundtrip(t, in))
-		if _, ok := out.Data["game_seed"]; ok {
-			t.Fatalf("%s: the seed is served", name)
+		if _, ok := out.Data[dealrand.StateKey]; ok {
+			t.Fatalf("%s: the deal secret is served", name)
 		}
 		v := wireOf(t, roundtrip(t, out))
 		if v.LastAppraisal.LostTile != "" || !v.LastAppraisal.Lost {
@@ -609,5 +610,27 @@ func TestWithdraw(t *testing.T) {
 	})
 	if _, err := game.Withdraw(mustNew(t, 3), "stranger"); err == nil {
 		t.Fatal("a stranger withdrew")
+	}
+}
+
+// The timer's opening pick and its discard pick of one round draw from
+// separate streams, so a timed-out discard does not repeat the tile the
+// timer opened with.
+func TestTimeout_OpeningAndDiscardPicksAreIndependent(t *testing.T) {
+	same := 0
+	const secrets = 200
+	for s := range int64(secrets) {
+		w := wireState{Players: []string{"a", "b", "c"}, Round: 1, DealSecret: dealrand.SecretFromSeed(s),
+			Hands: map[string][]string{"a": {R, R, R, F}}}
+		w.Phase = phaseOpening
+		opened := w.timeoutAction("a").tile
+		w.Phase = phaseDiscard
+		if w.timeoutAction("a").tile == opened {
+			same++
+		}
+	}
+	// Independent picks from three relics and a forgery agree 5/8 of the time.
+	if same == secrets || same < secrets/2 {
+		t.Fatalf("the discard repeated the opening pick in %d of %d games", same, secrets)
 	}
 }

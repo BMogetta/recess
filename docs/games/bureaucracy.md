@@ -11,7 +11,7 @@
   - Every **declaration** and who passed the card to whom is public, and so is who **looked** at the card in play.
   - The card in play is visible only to the player who chose it and to each player who looked at it before passing it on, until it is revealed.
   - Nobody sees the **10 cards removed** in a 2-player game, or the hand of a player who left.
-- **Randomness:** the deck is shuffled once at setup from a per-game seed, so replaying the same moves reproduces the same game.
+- **Randomness:** the deck is shuffled once at setup from the per-game deal secret, so replaying the same moves reproduces the same game.
 
 ---
 
@@ -127,7 +127,7 @@ One mode. The room's platform settings apply (first-mover policy, turn timer). W
 1. **Can I pass the card back to the player who gave it to me?** No: they are involved in the round already.
 2. **Can I declare the same type I received?** Yes, or any other type.
 3. **I passed my last card. Do I lose?** Only if you end up having to start a round with no cards: when you take that card (or any later one) and must start the next round.
-4. **Turn timer:** the timer plays a default action for the phase, whatever the room's timeout penalty: on an offer, a card drawn at random from the hand to the next seat, declaring a type drawn at random too, both from the game seed and the number of rounds played, so the same state always times out the same way (a fixed card, such as the lowest id, would follow type order and hint at the card's type, and always declaring the truth would tell everyone the right verdict); on a response, a verdict of true; on a pass-on, the next uninvolved seat with the same declaration. There is no turn to skip, and a forfeit would end the game for every player.
+4. **Turn timer:** the timer plays a default action for the phase, whatever the room's timeout penalty: on an offer, a card drawn at random from the hand to the next seat, declaring a type drawn at random too, both from the deal secret and the number of rounds played, so the same state always times out the same way (a fixed card, such as the lowest id, would follow type order and hint at the card's type, and always declaring the truth would tell everyone the right verdict); on a response, a verdict of true; on a pass-on, the next uninvolved seat with the same declaration. There is no turn to skip, and a forfeit would end the game for every player.
 5. **Leaving the table (surrender):** the player is out for good. Their hand leaves the game unseen and their tray stays face up on the table. If they had passed the card in play, or were holding it, it goes into the hand of the other player of that hand-off, who starts the next round with it. If they were the last player the card could go to and the receiver had already looked, the card goes into the receiver's hand and the receiver starts the next round. A round cut short this way still counts as played, so the next round gets a new number. If they were due to start a round, the next seat starts it. When one player is left, that player wins.
 
 ---
@@ -141,7 +141,7 @@ One mode. The room's platform settings apply (first-mover policy, turn timer). W
 4. **Hues:** the theme has eight suit hues, so the types use green, amber, teal, red, purple, blue, white and grey. Each type also has its own glyph, stamp outline and code, so the hue is never the only cue.
 
 ### Hidden information and views
-5. **What each player sees:** their own hand, every hand size, every tray, the declarations, who looked, the removed count, and the card in play only once they chose it or looked at it. The shuffle seed and the removed cards are never sent.
+5. **What each player sees:** their own hand, every hand size, every tray, the declarations, who looked, the removed count, and the card in play only once they chose it or looked at it. The deal secret and the removed cards are never sent.
 6. **Spectators** see no hand and no card in play.
 7. **Move payloads:** the `card_id` of an offer is removed from the move shown to every viewer except the mover. After the game, replays show every move in full.
 

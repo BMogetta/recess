@@ -81,7 +81,7 @@ type wireState struct {
 	MaxScore       int                       `json:"max_score"`
 	ClueLog        []wireClue                `json:"clue_log"`
 	LastAction     *wireLastAction           `json:"last_action"`
-	GameSeed       int64                     `json:"game_seed"`
+	DealSecret     string                    `json:"deal_secret"`
 }
 
 // Phases stored in state Data.
