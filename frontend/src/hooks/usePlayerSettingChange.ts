@@ -1,22 +1,11 @@
 import { useDebouncedCallback } from '@tanstack/react-pacer'
 import { useCallback } from 'react'
 import { type PlayerSettingMap, playerSettings } from '@/lib/api'
-import { type ResolvedSettings, useSettingsStore } from '@/stores/settingsStore'
+import { saveCachedSettings } from '@/lib/settingsCache'
+import { useSettingsStore } from '@/stores/settingsStore'
 import { useAppStore } from '@/stores/store'
 import { useToast } from '@/ui/Toast'
 import { catchToAppError } from '@/utils/errors'
-
-// Same key the app root reads on boot, so a reload shows the latest values
-// before the settings request returns.
-const SETTINGS_CACHE_KEY = 'tf:settings'
-
-function saveSettingsToCache(settings: ResolvedSettings) {
-  try {
-    localStorage.setItem(SETTINGS_CACHE_KEY, JSON.stringify(settings))
-  } catch {
-    // localStorage unavailable: the backend copy still persists the change.
-  }
-}
 
 /**
  * The toast API, or null outside a ToastProvider: in-game controls save
@@ -33,9 +22,12 @@ function useOptionalToast(): ReturnType<typeof useToast> | null {
 }
 
 /**
- * Changes one player setting: optimistic store update, local cache write and
- * a debounced backend sync (600ms after the last change). Each sync sends the
- * full current settings, so rapid changes never write a partial map.
+ * Changes one player setting: optimistic store update, write to the player's
+ * local cache and a debounced backend sync (600ms after the last change).
+ * Each sync sends the full current settings, so rapid changes never write a
+ * partial map. Nothing is sent until the player's own settings have been
+ * loaded from the server: before that the store may hold only the defaults,
+ * and sending them would overwrite the stored map.
  */
 export function usePlayerSettingChange() {
   const playerId = useAppStore(s => s.player?.id)
@@ -44,7 +36,7 @@ export function usePlayerSettingChange() {
 
   const syncToBackend = useDebouncedCallback(
     async (next: PlayerSettingMap) => {
-      if (!playerId) return
+      if (!playerId || useSettingsStore.getState().hydratedFor !== playerId) return
       const [err] = await playerSettings
         .update(playerId, next)
         .then(r => [null, r] as const)
@@ -60,9 +52,9 @@ export function usePlayerSettingChange() {
     <K extends keyof PlayerSettingMap>(key: K, value: PlayerSettingMap[K]) => {
       updateSetting(key, value)
       const next = useSettingsStore.getState().settings
-      saveSettingsToCache(next)
+      if (playerId) saveCachedSettings(playerId, next)
       syncToBackend(next)
     },
-    [updateSetting, syncToBackend],
+    [playerId, updateSetting, syncToBackend],
   )
 }

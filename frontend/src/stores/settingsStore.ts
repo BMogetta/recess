@@ -11,13 +11,21 @@ export type ResolvedSettings = Required<PlayerSettingMap>
 interface SettingsState {
   settings: ResolvedSettings
 
+  /**
+   * Player whose server settings were last hydrated, or null while the
+   * settings come only from the local cache or the defaults. Changes sync to
+   * the server only for this player, so a map that was never theirs is never
+   * written to their account.
+   */
+  hydratedFor: string | null
+
   /** Merge raw API response over defaults. */
   hydrateSettings: (raw: PlayerSettings) => void
 
   /** Optimistic single-key update. Caller debounces the backend sync. */
   updateSetting: <K extends keyof PlayerSettingMap>(key: K, value: PlayerSettingMap[K]) => void
 
-  /** Replace all settings at once (localStorage cache load). */
+  /** Replace all settings at once (localStorage cache load); not hydrated. */
   setSettings: (settings: ResolvedSettings) => void
 }
 
@@ -45,10 +53,11 @@ function resolve(stored: PlayerSettingMap): ResolvedSettings {
 
 export const useSettingsStore = create<SettingsState>((set, get) => ({
   settings: { ...DEFAULT_SETTINGS },
+  hydratedFor: null,
 
   hydrateSettings: (raw: PlayerSettings) => {
     const merged = resolve(raw.settings)
-    set({ settings: merged })
+    set({ settings: merged, hydratedFor: raw.player_id })
     applyAll(merged)
   },
 
@@ -62,7 +71,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   // Cached settings may predate newer keys: merge them over the defaults.
   setSettings: settings => {
     const merged = resolve(settings)
-    set({ settings: merged })
+    set({ settings: merged, hydratedFor: null })
     applyAll(merged)
   },
 }))

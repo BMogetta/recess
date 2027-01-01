@@ -105,7 +105,10 @@ function Chat() {
 }
 
 function renderChat(tone = DEFAULT_SETTINGS.emoji_skin_tone) {
-  useSettingsStore.setState({ settings: { ...DEFAULT_SETTINGS, emoji_skin_tone: tone } })
+  useSettingsStore.setState({
+    settings: { ...DEFAULT_SETTINGS, emoji_skin_tone: tone },
+    hydratedFor: 'player-1',
+  })
   render(
     <ToastProvider>
       <Chat />
@@ -199,7 +202,9 @@ describe('EmojiPickerButton', () => {
       fireEvent.click(within(panel).getByRole('button', { name: 'Dark' }))
     })
     expect(useSettingsStore.getState().settings.emoji_skin_tone).toBe('dark')
-    expect(JSON.parse(localStorage.getItem('tf:settings') ?? '{}').emoji_skin_tone).toBe('dark')
+    expect(JSON.parse(localStorage.getItem('tf:settings:player-1') ?? '{}').emoji_skin_tone).toBe(
+      'dark',
+    )
     expect(playerSettings.update).toHaveBeenLastCalledWith(
       'player-1',
       expect.objectContaining({ emoji_skin_tone: 'dark' }),

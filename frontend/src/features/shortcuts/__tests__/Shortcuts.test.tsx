@@ -55,7 +55,7 @@ function lookup(locale: unknown, key: string): unknown {
 
 /** The app root as `__root.tsx` mounts it: provider, global keys, overlay. */
 function renderApp(ui: ReactNode = null, settings: Partial<PlayerSettingMap> = {}) {
-  useSettingsStore.setState({ settings: { ...DEFAULT_SETTINGS, ...settings } })
+  useSettingsStore.setState({ settings: { ...DEFAULT_SETTINGS, ...settings }, hydratedFor: 'p1' })
   return render(
     <ToastProvider>
       <HotkeysRoot>
