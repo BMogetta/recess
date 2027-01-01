@@ -3,13 +3,16 @@ package db_test
 import (
 	"bufio"
 	"context"
+	"errors"
 	"os"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
 	"testing"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/recess/shared/testutil"
 )
 
@@ -307,5 +310,64 @@ func TestServiceRolesCannotReachOtherSchemas(t *testing.T) {
 			}
 		}
 		testutil.AssertPermissionDenied(t, roleDSN, denied...)
+	}
+}
+
+// TestServiceRolesConnectWithoutPublicConnect revokes CONNECT from PUBLIC,
+// as the cluster's Postgres operator creates the database, and checks the
+// service logins are refused until 038_service_roles_connect grants it to
+// their group roles. A database created from a template starts with the
+// default privileges, so the migration runs again on this one.
+func TestServiceRolesConnectWithoutPublicConnect(t *testing.T) {
+	ctx := context.Background()
+	dsn := testutil.NewTestDB(t, testutil.AllMigrations(t)...)
+	admin, err := pgx.Connect(ctx, dsn)
+	if err != nil {
+		t.Fatalf("connect: %v", err)
+	}
+	t.Cleanup(func() { _ = admin.Close(context.Background()) })
+
+	var database string
+	if err := admin.QueryRow(ctx, `SELECT current_database()`).Scan(&database); err != nil {
+		t.Fatalf("current database: %v", err)
+	}
+	if _, err := admin.Exec(ctx, "REVOKE CONNECT ON DATABASE "+pgx.Identifier{database}.Sanitize()+" FROM PUBLIC"); err != nil {
+		t.Fatalf("revoke connect: %v", err)
+	}
+
+	logins := make(map[testutil.ServiceRole]string, len(testutil.ServiceRoles))
+	for _, role := range testutil.ServiceRoles {
+		logins[role] = testutil.NewServiceDSN(t, dsn, role)
+	}
+	for role, login := range logins {
+		conn, err := pgx.Connect(ctx, login)
+		var pgErr *pgconn.PgError
+		switch {
+		case err == nil:
+			_ = conn.Close(ctx)
+			t.Errorf("%s connected without CONNECT on the database", role)
+		case !errors.As(err, &pgErr) || pgErr.Code != "42501":
+			t.Errorf("%s: connect failed with %v, want permission denied", role, err)
+		}
+	}
+
+	migration, err := os.ReadFile(filepath.Join("migrations", "038_service_roles_connect.up.sql"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := admin.Exec(ctx, string(migration)); err != nil {
+		t.Fatalf("apply 038_service_roles_connect: %v", err)
+	}
+	for role, login := range logins {
+		conn, err := pgx.Connect(ctx, login)
+		if err != nil {
+			t.Errorf("%s cannot connect after the grant: %v", role, err)
+			continue
+		}
+		var one int
+		if err := conn.QueryRow(ctx, `SELECT 1`).Scan(&one); err != nil {
+			t.Errorf("%s: %v", role, err)
+		}
+		_ = conn.Close(ctx)
 	}
 }
