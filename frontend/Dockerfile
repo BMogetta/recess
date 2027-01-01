@@ -3,7 +3,9 @@
 FROM --platform=$BUILDPLATFORM node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS builder
 WORKDIR /app
 COPY package*.json ./
-RUN npm ci
+# npm's download cache survives in the builder between builds, so a lockfile
+# change only fetches the packages that changed. node_modules stays in the layer.
+RUN --mount=type=cache,id=recess-npm,target=/root/.npm npm ci --prefer-offline --no-audit --no-fund
 COPY . .
 ARG VITE_TEST_MODE=false
 ENV VITE_TEST_MODE=$VITE_TEST_MODE

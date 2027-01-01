@@ -89,6 +89,34 @@ Consequences:
   In Kubernetes, use `kubectl debug -it <pod> --image=busybox --target=<container>`
   (an ephemeral container) instead of `kubectl exec`.
 
+## Image builds
+
+The Go service images build from the repository root (context `.`), the
+frontend from `frontend/`.
+
+- `go mod download` stays a normal layer, so the CI layer caches (`type=gha`
+  in `cd.yml`, `release.yml` and `e2e.yml`) keep the downloaded modules. A
+  cache mount there would not be exported and every CI build would download
+  them again.
+- `go build` runs with a BuildKit cache mount on the Go build cache, with the
+  same id (`recess-go-build`) in every service Dockerfile. One builder
+  compiles the shared dependencies once and every other service reuses them;
+  a code change recompiles only the packages it touches. Cache mounts live in
+  the local builder only and are not part of the CI layer cache.
+- Binaries are built with `-trimpath -ldflags="-s -w"`: no build-host paths,
+  no symbol table or DWARF. Stack traces, pprof profiles and the module build
+  info that image scanners read still work (they use the pclntab and the
+  build info section, which stay).
+- The root `.dockerignore` keeps tests (`*_test.go`, `testdata`), Markdown,
+  `docs/`, `frontend/` and `shared/db/migrations` / `seeds` out of the Go
+  build context. Nothing in a service build reads them (no `go:embed` or
+  `COPY` names them), so a test, doc or migration change in `shared/` does
+  not rebuild the service images. A new `go:embed` of one of those paths
+  needs its exclusion removed. The migration image builds from `shared/db`
+  with its own `.dockerignore`.
+- The frontend `npm ci` runs with a cache mount on npm's download cache
+  (`recess-npm`), so a lockfile change only fetches the packages that changed.
+
 ## Networks
 
 Three isolated networks control which services can communicate:

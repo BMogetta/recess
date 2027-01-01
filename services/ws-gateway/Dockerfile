@@ -23,7 +23,13 @@ COPY services/ws-gateway/ ./services/ws-gateway/
 # 4. Build the binary
 # CGO_ENABLED=0 ensures a statically linked binary for the distroless image
 WORKDIR /app/services/ws-gateway
-RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH GOWORK=off go build -o /bin/ws-gateway ./cmd/server
+# The build cache mount is shared by every service image (same id), so a
+# builder that already compiled the shared dependencies for one service
+# reuses them for the next. -trimpath drops build-host paths; -s -w drops the
+# symbol table and DWARF (pprof symbolizes from pclntab, which stays).
+RUN --mount=type=cache,id=recess-go-build,target=/root/.cache/go-build \
+    CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH GOWORK=off \
+    go build -trimpath -ldflags="-s -w" -o /bin/ws-gateway ./cmd/server
 
 # --- Run stage ---
 # Distroless static, nonroot (uid 65532): the binary is static, so the image
