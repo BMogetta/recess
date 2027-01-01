@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.12.0-alpha.1](https://github.com/BMogetta/recess/compare/frontend-v0.11.0-alpha.1...frontend-v0.12.0-alpha.1) (2027-01-01)
+
+
+### Features
+
+* **frontend:** add bots from the empty seat and fix room overlap and lobby music ([#1032](https://github.com/BMogetta/recess/issues/1032)) ([52161b4](https://github.com/BMogetta/recess/commit/52161b4d5245354d8bbf7fc93908a487e9e0ec37))
+* **frontend:** add per-game settings with one-click play in Root Access, run the routing check in CI and tidy response headers ([#1041](https://github.com/BMogetta/recess/issues/1041)) ([c4b7fcb](https://github.com/BMogetta/recess/commit/c4b7fcb80eb4032d0edfacdb8865d985585ad860))
+
+
+### Bug Fixes
+
+* **frontend:** keep the Friends button clear of page content, bind compose ports to loopback and add make migrate ([#1037](https://github.com/BMogetta/recess/issues/1037)) ([da792a1](https://github.com/BMogetta/recess/commit/da792a125db0160131a0ad993a8095c985027212))
+* **game-server:** free a withdrawn player from the room and end bot-only sessions ([#1034](https://github.com/BMogetta/recess/issues/1034)) ([fd632d0](https://github.com/BMogetta/recess/commit/fd632d032dc02f5caa411675b714d4d73f30a190))
+
 ## [0.11.0-alpha.1](https://github.com/BMogetta/recess/compare/frontend-v0.10.0-alpha.1...frontend-v0.11.0-alpha.1) (2027-01-01)
 
 

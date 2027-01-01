@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.10.0-alpha.1](https://github.com/BMogetta/recess/compare/user-service-v0.9.1-alpha.1...user-service-v0.10.0-alpha.1) (2027-01-01)
+
+
+### Features
+
+* **frontend:** add per-game settings with one-click play in Root Access, run the routing check in CI and tidy response headers ([#1041](https://github.com/BMogetta/recess/issues/1041)) ([c4b7fcb](https://github.com/BMogetta/recess/commit/c4b7fcb80eb4032d0edfacdb8865d985585ad860))
+
+
+### Bug Fixes
+
+* **shared:** send request logs to Loki and add make mcp-setup ([#1029](https://github.com/BMogetta/recess/issues/1029)) ([572fd2b](https://github.com/BMogetta/recess/commit/572fd2b9cfadfcde18b2ebd8275d34ebdfd5bb5e))
+
 ## [0.9.1-alpha.1](https://github.com/BMogetta/recess/compare/user-service-v0.9.0-alpha.1...user-service-v0.9.1-alpha.1) (2027-01-01)
 
 
