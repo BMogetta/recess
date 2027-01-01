@@ -10,6 +10,8 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/prometheus/client_golang/prometheus"
+
 	"github.com/recess/auth-service/internal/cleanup"
 	"github.com/recess/auth-service/internal/consumer"
 	"github.com/recess/auth-service/internal/handler"
@@ -17,6 +19,7 @@ import (
 	"github.com/recess/auth-service/internal/keys"
 	"github.com/recess/auth-service/internal/openbao"
 	"github.com/recess/auth-service/internal/revocation"
+	"github.com/recess/auth-service/internal/signerwatch"
 	"github.com/recess/auth-service/internal/store"
 	"github.com/recess/shared/config"
 	"github.com/recess/shared/deadletter"
@@ -187,6 +190,9 @@ func loadKeys(ctx context.Context) handler.Keys {
 		slog.Info("token keys loaded", "signer", config.SignerOpenBaoTransit,
 			"transit_key", signerCfg.Transit.Key, "signing_kid", transit.KID(),
 			"verification_keys", len(verifier.PublicKeys()))
+		// The background check keeps recess_auth_signer_available current
+		// without sign-in traffic (alert AuthTokenSignerUnavailable).
+		signerwatch.Start(ctx, transit, signerCfg.Transit.CheckInterval, prometheus.DefaultRegisterer, slog.Default())
 		k.Signer = transit
 		return k
 	}

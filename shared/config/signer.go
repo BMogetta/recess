@@ -8,6 +8,7 @@ import (
 	"os"
 	"regexp"
 	"strings"
+	"time"
 )
 
 // Environment variables that choose and configure auth-service's access
@@ -31,6 +32,9 @@ const (
 	EnvOpenBaoTransitMount = "OPENBAO_TRANSIT_MOUNT"
 	// EnvOpenBaoTransitKey is the name of the ed25519 transit key.
 	EnvOpenBaoTransitKey = "OPENBAO_TRANSIT_KEY"
+	// EnvOpenBaoCheckInterval is how often auth-service checks in the
+	// background that the transit key can sign (a Go duration).
+	EnvOpenBaoCheckInterval = "OPENBAO_CHECK_INTERVAL"
 )
 
 // Signer kinds accepted in JWT_SIGNER.
@@ -47,6 +51,11 @@ const (
 	DefaultOpenBaoTransitMount = "transit"
 	DefaultOpenBaoTransitKey   = "recess-jwt"
 )
+
+// DefaultOpenBaoCheckInterval is the default OPENBAO_CHECK_INTERVAL: an
+// outage shows on the availability gauge within this long, at the cost of
+// one key read per replica per interval.
+const DefaultOpenBaoCheckInterval = 30 * time.Second
 
 // openBaoPath matches a mount path or key name: segments of letters,
 // digits, dot, dash and underscore, so it can be put into a URL path as is.
@@ -79,6 +88,8 @@ type OpenBaoTransitConfig struct {
 	Mount string
 	// Key is the transit key's name.
 	Key string
+	// CheckInterval is how often the background check reads the key.
+	CheckInterval time.Duration
 }
 
 // TokenSignerConfig is the signer auth-service builds at startup.
@@ -149,10 +160,11 @@ func openBaoTransit() (OpenBaoTransitConfig, error) {
 		return OpenBaoTransitConfig{}, fmt.Errorf("%s is not a valid key name", EnvOpenBaoTransitKey)
 	}
 	return OpenBaoTransitConfig{
-		Addr:       u.Scheme + "://" + u.Host,
-		TokenFile:  tokenFile,
-		CACertFile: os.Getenv(EnvOpenBaoCACertFile),
-		Mount:      mount,
-		Key:        key,
+		Addr:          u.Scheme + "://" + u.Host,
+		TokenFile:     tokenFile,
+		CACertFile:    os.Getenv(EnvOpenBaoCACertFile),
+		Mount:         mount,
+		Key:           key,
+		CheckInterval: EnvDuration(EnvOpenBaoCheckInterval, DefaultOpenBaoCheckInterval),
 	}, nil
 }

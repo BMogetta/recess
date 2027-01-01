@@ -105,6 +105,7 @@ env var. `JWT_SIGNER` picks the signer (`shared/config`, `LoadTokenSigner`):
 | `OPENBAO_CACERT_FILE` | system roots | PEM bundle that verifies OpenBao's TLS certificate (the internal CA). |
 | `OPENBAO_TRANSIT_MOUNT` | `transit` | Mount path of the transit engine. |
 | `OPENBAO_TRANSIT_KEY` | `recess-jwt` | Name of the `ed25519` transit key. |
+| `OPENBAO_CHECK_INTERVAL` | `30s` | How often the background check reads the transit key (a Go duration) to keep `recess_auth_signer_available` current. |
 
 Tokens are the same as with the local signer: EdDSA, the `kid` is the RFC
 7638 thumbprint of the public key, and every service verifies them with
@@ -159,7 +160,18 @@ signature on sign-in and refresh by outcome: `signed`, `failed` (the signer
 returned an error) and `unavailable` (the pre-flight check refused). The
 alert `AuthTokenSigningFailing` (`infra/prometheus-rules/auth.yml`) fires when
 failures continue for 5 minutes. It only sees attempts: with no sign-ins or
-refreshes, an OpenBao outage raises nothing until the next one.
+refreshes it stays silent.
+
+For an outage without traffic, each replica with the transit signer checks the
+key in the background, once at startup and then every `OPENBAO_CHECK_INTERVAL`
+(default 30 s), the same check as the pre-flight one, and sets the gauge
+`recess_auth_signer_available` to 1 (the key can sign) or 0 (OpenBao down or
+sealed, token refused, key not `ed25519`, or no version in
+`JWT_PUBLIC_KEYS`). An outage shows within one interval. The alert
+`AuthTokenSignerUnavailable` (same file) fires when a replica reports 0 for 3
+minutes. auth-service logs the change once (an error when the check starts
+failing, an info line when it succeeds again), not on every check. With
+`JWT_SIGNER=local` there is no check and no gauge, so the alert cannot fire.
 
 Each OpenBao call has a 5 s timeout, ignores `HTTP_PROXY`, and does not follow
 redirects (the token header would follow them). Errors carry the HTTP status
