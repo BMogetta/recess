@@ -74,6 +74,12 @@ statements outside it are refused (`testutil.AssertPermissionDenied`).
 columns only, `USAGE` on a sequence. An empty row is a table no service uses
 yet.
 
+Every group role also has `CONNECT` on the database
+(`migrations/038_service_roles_connect.up.sql`), so the service logins do not
+depend on `PUBLIC` having it: the cluster's Postgres operator creates the
+database without it. `TestServiceRolesConnectWithoutPublicConnect` revokes
+it from `PUBLIC` and checks the logins connect only after that grant.
+
 | Object | svc_game | svc_auth | svc_user | svc_chat | svc_rating | svc_notification |
 |---|---|---|---|---|---|---|
 | `public.players` | SI | SI U(avatar_url) | SU | S | S | |
