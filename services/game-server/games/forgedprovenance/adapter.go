@@ -207,9 +207,10 @@ func (a *Adapter) Determinize(s bot.BotGameState, observer engine.PlayerID) bot.
 				continue
 			}
 			hand, stack := w.HandCounts[q], w.StackCounts[q]
-			tiles := make([]string, hand+stack)
-			for i := range tiles {
-				tiles[i] = tileRelic
+			// A fixed capacity: countsInRange caps hand+stack at it.
+			tiles := make([]string, 0, tilesPerPlayer)
+			for range hand + stack {
+				tiles = append(tiles, tileRelic)
 			}
 			if len(tiles) > 0 && rng.Float64() < float64(w.TileCounts[q])/tilesPerPlayer {
 				tiles[rng.Intn(len(tiles))] = tileForgery
