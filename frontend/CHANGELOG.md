@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.9.1-alpha.1](https://github.com/BMogetta/recess/compare/frontend-v0.9.0-alpha.1...frontend-v0.9.1-alpha.1) (2027-01-01)
+
+
+### Bug Fixes
+
+* **auth-service:** explain every sign-in error and log out after a key rotation ([#933](https://github.com/BMogetta/recess/issues/933)) ([364a19d](https://github.com/BMogetta/recess/commit/364a19d6e9706796ec60491695d0b9ffc7d215f6))
+* **frontend:** cap DM length and skip blank chat messages ([#931](https://github.com/BMogetta/recess/issues/931)) ([c87b6d6](https://github.com/BMogetta/recess/commit/c87b6d60f96fe5e6a878dc518884d478ef0896cd))
+* **frontend:** keep cached settings per player and clear them on logout ([#935](https://github.com/BMogetta/recess/issues/935)) ([97c2a4e](https://github.com/BMogetta/recess/commit/97c2a4e383f4cc2dfdfd80c0901f29f119937f4a))
+* **frontend:** show the feedback screenshot preview under the CSP ([#928](https://github.com/BMogetta/recess/issues/928)) ([8288048](https://github.com/BMogetta/recess/commit/828804835d69ba64a8aa123120a3613df4d2a6c3))
+
 ## [0.9.0-alpha.1](https://github.com/BMogetta/recess/compare/frontend-v0.8.0-alpha.1...frontend-v0.9.0-alpha.1) (2027-01-01)
 
 

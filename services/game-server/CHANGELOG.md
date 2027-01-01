@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.9.1-alpha.1](https://github.com/BMogetta/recess/compare/game-server-v0.9.0-alpha.1...game-server-v0.9.1-alpha.1) (2027-01-01)
+
+
+### Bug Fixes
+
+* **auth-service:** key rate limits and session addresses on the visitor ([#936](https://github.com/BMogetta/recess/issues/936)) ([628f438](https://github.com/BMogetta/recess/commit/628f4386efe33b98e55c5b24e8e67f4aac633e1e))
+* **game-server:** release casual bots from memory when their room ends ([#932](https://github.com/BMogetta/recess/issues/932)) ([2ffadb3](https://github.com/BMogetta/recess/commit/2ffadb32e2ca7d2524fcdcd02fe0a4c6b4552437))
+* **game-server:** retry turn timers and bot turns after transient failures ([#929](https://github.com/BMogetta/recess/issues/929)) ([fb2c515](https://github.com/BMogetta/recess/commit/fb2c5158d35b82dc04da4cef182eceaebaadfdc2))
+
 ## [0.9.0-alpha.1](https://github.com/BMogetta/recess/compare/game-server-v0.8.0-alpha.1...game-server-v0.9.0-alpha.1) (2027-01-01)
 
 
