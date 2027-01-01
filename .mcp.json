@@ -2,7 +2,7 @@
   "mcpServers": {
     "grafana": {
       "command": "uvx",
-      "args": ["mcp-grafana"],
+      "args": ["mcp-grafana@2.10.0"],
       "env": {
         "GRAFANA_URL": "http://localhost:53000",
         "GRAFANA_SERVICE_ACCOUNT_TOKEN": "${GRAFANA_MCP_TOKEN}"
@@ -12,7 +12,7 @@
       "command": "npx",
       "args": [
         "-y",
-        "@modelcontextprotocol/server-postgres",
+        "@modelcontextprotocol/server-postgres@0.6.2",
         "postgresql://claude_mcp_ro:${CLAUDE_MCP_RO_PASSWORD}@localhost:55432/recess"
       ]
     },
@@ -20,13 +20,13 @@
       "command": "npx",
       "args": [
         "-y",
-        "@modelcontextprotocol/server-redis",
-        "redis://admin:${REDIS_PASSWORD}@localhost:56379"
+        "@modelcontextprotocol/server-redis@2025.4.25",
+        "redis://claude-mcp:${REDIS_PASSWORD_CLAUDE_MCP}@localhost:56379"
       ]
     },
     "recess-game": {
-      "command": "npx",
-      "args": ["--yes", "tsx", "./tools/mcp-game/src/index.ts"],
+      "command": "./tools/mcp-game/node_modules/.bin/tsx",
+      "args": ["./tools/mcp-game/src/index.ts"],
       "env": {
         "RECESS_BASE_URL": "http://localhost"
       }

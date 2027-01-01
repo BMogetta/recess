@@ -35,8 +35,10 @@ import (
 
 func TestMain(m *testing.M) { testutil.Main(m) }
 
+// allUsers is every documented ACL user: one per service, plus claude-mcp
+// (the read-only user of the Redis MCP server in .mcp.json).
 var allUsers = []string{
-	"auth-service", "bot-runner", "chat-service", "game-server", "match-service",
+	"auth-service", "bot-runner", "chat-service", "claude-mcp", "game-server", "match-service",
 	"notification-service", "rating-service", "user-service", "ws-gateway",
 }
 
@@ -295,6 +297,69 @@ func TestACL_WSGateway(t *testing.T) {
 		[]any{"get", "queue:ranked"},
 		[]any{"set", "session:revoked:x", "1"},
 	)
+}
+
+// claude-mcp reads every key with the commands the Redis MCP server uses
+// (KEYS, GET) and the usual read commands, and can change nothing.
+func TestACL_ClaudeMCP(t *testing.T) {
+	skipShort(t)
+	mcp := testutil.NewACLRedis(t, "claude-mcp")
+	rdb := mcp.Client(t)
+	ctx := context.Background()
+
+	seed := mcp.Admin
+	for _, c := range [][]any{
+		{"set", "idem:game-server:mcp", "v"},
+		{"hset", "rl:player:move:mcp", "tokens", "1"},
+		{"zadd", "presence:online", "1", "mcp"},
+		{"xadd", "events:session:mcp", "*", "k", "v"},
+		{"sadd", "bot:known", "mcp"},
+		{"rpush", "queue:mcp", "a"},
+	} {
+		if err := seed.Do(ctx, c...).Err(); err != nil {
+			t.Fatalf("seed %v: %v", c, err)
+		}
+	}
+	for _, c := range [][]any{
+		{"keys", "*"},
+		{"scan", "0", "match", "*", "count", "100"},
+		{"get", "idem:game-server:mcp"},
+		{"hgetall", "rl:player:move:mcp"},
+		{"zrange", "presence:online", "0", "-1", "withscores"},
+		{"xrange", "events:session:mcp", "-", "+"},
+		{"smembers", "bot:known"},
+		{"lrange", "queue:mcp", "0", "-1"},
+		{"type", "queue:mcp"},
+		{"ttl", "queue:mcp"},
+		{"exists", "queue:mcp"},
+		{"dbsize"},
+		{"client", "setinfo", "lib-name", "mcp"},
+		{"ping"},
+	} {
+		if err := rdb.Do(ctx, c...).Err(); err != nil {
+			t.Errorf("%v: %v", c, err)
+		}
+	}
+
+	assertNoDenials(t, mcp)
+	assertDenied(t, rdb,
+		[]any{"set", "idem:game-server:mcp", "x"},
+		[]any{"del", "queue:mcp"},
+		[]any{"hset", "rl:player:move:mcp", "tokens", "2"},
+		[]any{"xadd", "events:session:mcp", "*", "k", "v"},
+		[]any{"expire", "queue:mcp", "1"},
+		[]any{"publish", "ws:player:x", "x"},
+		[]any{"subscribe", "player.session.revoked"},
+		[]any{"eval", "return 1", "0"},
+		[]any{"flushall"},
+		[]any{"config", "get", "*"},
+		[]any{"acl", "list"},
+		[]any{"info"},
+		[]any{"client", "list"},
+	)
+	if len(mcp.Denials(t)) == 0 {
+		t.Fatal("ACL log shows no denials after refused commands")
+	}
 }
 
 // --- helpers -----------------------------------------------------------------

@@ -777,7 +777,9 @@ Asynq (v0.26.0, `internal/base/base.go`) stores everything under `asynq:`:
 ## ACL users
 
 One Redis ACL user per service (bot-runner gets its own), limited to the
-keys, channels and commands that service's code uses. Each line below is a
+keys, channels and commands that service's code uses, plus `claude-mcp`, the
+read-only user of the Redis MCP server that Claude Code runs against the
+local stack (`.mcp.json`). Each line below is a
 ready-to-use `ACL SETUSER` command (Redis 7.2 or later, or any Valkey, which
 forked from Redis 7.2: selectors need 7.0 and `CLIENT SETINFO` 7.2; the stack
 runs Valkey 9);
@@ -820,8 +822,7 @@ password alone, as the `default` user.
 Compose. `infra/redis/users.acl` holds these lines with `user` in place of
 `ACL SETUSER`, plus `user default reset` (the default user is off) and an
 `admin` user with every permission for operators (the container
-healthcheck, `valkey-cli --user admin`, the Redis MCP server); no service
-connects as admin. `infra/redis/start.sh` fills in each user's password from
+healthcheck, `valkey-cli --user admin`); no service connects as admin. `infra/redis/start.sh` fills in each user's password from
 `REDIS_PASSWORD_<USER>` (`REDIS_PASSWORD` for admin) and starts the server
 with the result as its `aclfile`; each compose service gets the matching
 `REDIS_URL`. `shared/testutil/compose_acl_test.go` fails if the file and the
@@ -840,6 +841,7 @@ ACL SETUSER notification-service reset on >$PASSWORD +ping +client|setinfo &ws:p
 ACL SETUSER rating-service reset on >$PASSWORD +ping +client|setinfo (%R~session:revoked:* +exists) (~game.session.finished +xgroup|create +xreadgroup +xautoclaim +xack +xpending +xinfo|groups) (~game.session.finished.dlq +xadd +xlen +xrange +xrevrange +xdel)
 ACL SETUSER user-service reset on >$PASSWORD +ping +client|setinfo &player.unbanned &player.session.revoked &admin.broadcast.sent +publish +unsubscribe (&asynq:cancel +subscribe) (~session:revoked:* +exists +set) (~rl:admin:ban:* ~rl:admin:unban:* ~rl:admin:role_change:* ~rl:admin:broadcast:* ~rl:admin:dead_letter:* ~rl:admin:report_review:* ~rl:admin:allowed_email:* ~rl:admin:feedback_review:* ~rl:admin:feedback:* ~rl:player:friend_request:* ~rl:player:friendship:* ~rl:player:block:* ~rl:player:mute:* ~rl:player:profile:* ~rl:player:settings:* ~rl:player:report:* +evalsha +eval +hmget +hget +hset +pexpire) (~idem:user-service:* +set +get +del +evalsha +eval) (~player.banned +xadd) (~game.session.finished +xgroup|create +xreadgroup +xautoclaim +xack +xpending +xinfo|groups) (~game.session.finished.dlq +xadd +xlen +xrange +xrevrange +xdel) (~asynq:queues ~asynq:{notification}:t:* ~asynq:{notification}:pending +sadd +evalsha +eval +exists +hset +lpush) (~asynq:queues ~asynq:servers ~asynq:servers:* ~asynq:workers ~asynq:workers:* ~asynq:{user}:* +evalsha +eval +exists +del +get +set +setex +incr +expire +expireat +hset +hget +hmget +hdel +hvals +lpush +rpush +rpoplpush +lrem +lrange +llen +sadd +srem +sismember +smembers +zadd +zrem +zscore +zcard +zrange +zrangebyscore +zrevrange +zremrangebyscore +zremrangebyrank +memory|usage)
 ACL SETUSER ws-gateway reset on >$PASSWORD +ping +client|setinfo &ws:room:* &ws:player:* +publish +subscribe +unsubscribe (&player.session.revoked &admin.broadcast.sent +subscribe) (%R~session:revoked:* +exists) (~presence:* +set +del +exists +mget +pexpire +zadd +zrem +zrange +zremrangebyscore +evalsha +eval)
+ACL SETUSER claude-mcp reset on >$PASSWORD +@read +@connection -@dangerous +keys %R~*
 ```
 
 ### Why each permission is there
@@ -878,6 +880,7 @@ Per service:
 | rating-service | `game.session.finished` (group `rating-service`) | Rating updates |
 | user-service | `rl:admin:{ban,unban,role_change,broadcast,report_review,allowed_email,feedback_review,feedback}:*`, `rl:player:{friend_request,friendship,block,mute,profile,settings,report}:*`, `idem:user-service:*`, `player.banned` (produce), `game.session.finished` (group `user-service`); publish `player.unbanned`, `player.session.revoked`, `admin.broadcast.sent`; queue `user`; add tasks to queue `notification` | Idempotency records (`SET`, `GET`, `DEL`, a Lua script), admin and player rate limits, bans, achievements, the role-change revocation and broadcasts, `audit:record` processing, friendship and achievement notifications |
 | ws-gateway | `presence:*` (including `presence:online`); publish and subscribe `ws:room:*`, `ws:player:*`; subscribe `player.session.revoked`, `admin.broadcast.sent` | Presence (`SET` with TTL, `DEL`, `EXISTS`, `MGET`), the online set (`ZADD`, `ZREM`, `ZREMRANGEBYSCORE`) and the sockets per player (`ZADD`, `PEXPIRE`, the `Leave` Lua script: `EVAL`/`EVALSHA` with `ZREM`, `ZREMRANGEBYSCORE`, `ZRANGE`, `DEL`), the WebSocket hub, the service consumer |
+| claude-mcp | read every key (`%R~*`); no channels | The Redis MCP server in `.mcp.json`, for debugging the local stack: the read commands (`+@read`) and the connection ones (`+@connection`, for `HELLO`, `CLIENT SETINFO`, `SELECT`), minus every `@dangerous` command (`INFO`, `CLIENT LIST`, `CONFIG`, `DEBUG`, ...) except `KEYS`, which the MCP server lists keys with. It can write nothing, publish nothing and run no script. Not a service: no code connects as it |
 
 Asynq. A service that runs an Asynq server on a queue gets the keys of that
 queue (`asynq:{<queue>}:*`), the server heartbeat keys (`asynq:servers*`,
