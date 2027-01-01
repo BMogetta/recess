@@ -63,10 +63,9 @@ real store does, and an empty slice where it does.
 
 `TestEveryResponseSchemaIsCheckedAgainstAHandler` in `shared/schemas` fails
 when a response schema is not named as the literal schema argument of some
-`CheckResponseSchema` call in a service test. `list_rooms.response` is the
-one exception (`knownMismatches` there): its items describe bare rooms while
-the handler returns room views, so the frontend and game-server's test check
-each item with `get_room.response` instead.
+`CheckResponseSchema` call in a service test. A schema the handler does not
+follow yet goes in `knownMismatches` there, with the reason; there are none
+today.
 
 #### Container-backed tests
 

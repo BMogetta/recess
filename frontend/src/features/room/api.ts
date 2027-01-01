@@ -20,22 +20,16 @@ import {
   getRoomMessagesResponseSchema,
   getRoomResponseSchema,
   joinRoomResponseSchema,
+  listRoomsResponseSchema,
   sendDmResponseSchema,
   sendRoomMessageResponseSchema,
 } from '@/lib/schema-generated.zod'
 
 // --- Rooms -------------------------------------------------------------------
 
-// listRoomsResponseSchema can't resolve $ref to another response schema,
-// so we compose it from getRoomResponseSchema (RoomView) inline.
-const paginatedRoomsSchema = z.object({
-  items: z.array(getRoomResponseSchema),
-  total: z.number(),
-})
-
 export const rooms = {
   list: (limit = 20, offset = 0) =>
-    validatedRequest(paginatedRoomsSchema, `/rooms?limit=${limit}&offset=${offset}`),
+    validatedRequest(listRoomsResponseSchema, `/rooms?limit=${limit}&offset=${offset}`),
   get: (id: string) => validatedRequest(getRoomResponseSchema, `/rooms/${id}`),
   /** `solo` creates a one-seat solo room (only for games with `solo` in GET /games). */
   create: (gameId: string, _playerId: string, turnTimeoutSecs?: number, solo = false) => {

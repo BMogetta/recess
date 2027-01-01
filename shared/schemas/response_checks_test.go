@@ -59,10 +59,7 @@ func TestEveryResponseSchemaIsCheckedAgainstAHandler(t *testing.T) {
 // knownMismatches are response schemas the real handler does not follow and
 // the frontend does not use, with the reason. Fixing the schema removes the
 // entry and adds the check.
-var knownMismatches = map[string]string{
-	"list_rooms.response": "items are room views (room, players, settings), not bare rooms; " +
-		"the frontend validates each item with get_room.response and game-server's test does the same",
-}
+var knownMismatches = map[string]string{}
 
 // responseSchemaChecks maps each schema named as the literal second argument
 // of a CheckResponseSchema call in a services/ test file to those files.

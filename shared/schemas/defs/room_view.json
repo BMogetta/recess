@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "defs/room_view.json",
+  "title": "RoomView",
+  "description": "A room with its players and settings, as GET /rooms and GET /rooms/{roomID} return it.",
+  "type": "object",
+  "properties": {
+    "room": { "$ref": "room.json" },
+    "players": {
+      "type": "array",
+      "items": { "$ref": "room_player.json" }
+    },
+    "settings": {
+      "type": "object",
+      "additionalProperties": { "type": "string" }
+    },
+    "active_session_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Present when room status is in_progress: the active game session ID."
+    }
+  },
+  "required": ["room", "players", "settings"]
+}
