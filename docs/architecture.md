@@ -339,7 +339,9 @@ benchmark").
 
 The bot is a player row with `is_bot` and `bot_profile`. The in-memory
 registry is only a cache: a replica that never saw the add (a restart, or
-another replica handling the move) rebuilds the bot from that row. Ranked
+another replica handling the move) rebuilds the bot from that row. A room's
+bots leave the registry when its game ends (any finish path) or the room
+closes, and a rematch in the same room rebuilds them on their first turn. Ranked
 sessions are never played this way; their bots are bot-runner clients.
 
 A game survives a game-server restart: state, moves, pause and ready votes

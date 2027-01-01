@@ -437,6 +437,7 @@ func (svc *Service) afterPhase(ctx context.Context, c phaseCall, out phaseOutcom
 		if err := svc.store.UpdateRoomStatus(context.WithoutCancel(ctx), c.session.RoomID, store.RoomStatusFinished); err != nil {
 			svc.log.ErrorContext(ctx, "ApplyMove: finish room", "room_id", c.session.RoomID, "error", err)
 		}
+		svc.ReleaseRoomBots(c.session.RoomID)
 	}
 	session, err := svc.store.GetGameSession(ctx, sessionID)
 	if err != nil {

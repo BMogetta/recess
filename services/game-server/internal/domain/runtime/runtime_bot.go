@@ -45,10 +45,15 @@ const botTurnMaxRetries = 5
 // store.Player UUID. It is safe for concurrent use.
 // It is a cache: a replica that never saw the add (a restart, or another
 // replica handling the move) rebuilds the bot from its player row, see
-// rebuildBot.
+// rebuildBot. A room's bots are dropped when the room finishes or closes
+// (releaseRoom), so the map holds only bots of live rooms.
 type botRegistry struct {
 	mu   sync.RWMutex
 	bots map[uuid.UUID]*bot.BotPlayer
+	// byRoom lists the registered bots of each room, for releaseRoom.
+	byRoom map[uuid.UUID]map[uuid.UUID]struct{}
+	// roomOf is the room each registered bot was registered for.
+	roomOf map[uuid.UUID]uuid.UUID
 	// humans caches players whose row says they are not bots, so a human
 	// move does not query the store to rule out a bot. is_bot is set when
 	// the row is created (only the e2e seed tool flips it afterwards, before
@@ -60,7 +65,12 @@ type botRegistry struct {
 const maxCachedHumans = 100_000
 
 func newBotRegistry() *botRegistry {
-	return &botRegistry{bots: make(map[uuid.UUID]*bot.BotPlayer), humans: make(map[uuid.UUID]struct{})}
+	return &botRegistry{
+		bots:   make(map[uuid.UUID]*bot.BotPlayer),
+		byRoom: make(map[uuid.UUID]map[uuid.UUID]struct{}),
+		roomOf: make(map[uuid.UUID]uuid.UUID),
+		humans: make(map[uuid.UUID]struct{}),
+	}
 }
 
 func (r *botRegistry) markHuman(id uuid.UUID) {
@@ -79,16 +89,59 @@ func (r *botRegistry) knownHuman(id uuid.UUID) bool {
 	return ok
 }
 
-func (r *botRegistry) register(bp *bot.BotPlayer) {
+// register adds bp, playing in roomID (uuid.Nil when no room is known).
+func (r *botRegistry) register(bp *bot.BotPlayer, roomID uuid.UUID) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	r.dropLocked(bp.ID)
 	r.bots[bp.ID] = bp
+	if roomID == uuid.Nil {
+		return
+	}
+	r.roomOf[bp.ID] = roomID
+	if r.byRoom[roomID] == nil {
+		r.byRoom[roomID] = make(map[uuid.UUID]struct{})
+	}
+	r.byRoom[roomID][bp.ID] = struct{}{}
 }
 
 func (r *botRegistry) unregister(id uuid.UUID) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	r.dropLocked(id)
+}
+
+// releaseRoom drops every bot registered for roomID and reports how many.
+func (r *botRegistry) releaseRoom(roomID uuid.UUID) int {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	ids := r.byRoom[roomID]
+	for id := range ids {
+		delete(r.bots, id)
+		delete(r.roomOf, id)
+	}
+	delete(r.byRoom, roomID)
+	return len(ids)
+}
+
+func (r *botRegistry) dropLocked(id uuid.UUID) {
 	delete(r.bots, id)
+	room, ok := r.roomOf[id]
+	if !ok {
+		return
+	}
+	delete(r.roomOf, id)
+	delete(r.byRoom[room], id)
+	if len(r.byRoom[room]) == 0 {
+		delete(r.byRoom, room)
+	}
+}
+
+// size reports how many bots are registered.
+func (r *botRegistry) size() int {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	return len(r.bots)
 }
 
 func (r *botRegistry) get(id uuid.UUID) (*bot.BotPlayer, bool) {
@@ -166,16 +219,42 @@ func (svc *Service) botRow(ctx context.Context, playerID uuid.UUID) (store.Playe
 	return p, true
 }
 
-// RegisterBot adds a BotPlayer to the runtime registry.
-// Call this after creating the bot's store.Player row and before the game starts.
+// RegisterBot adds a BotPlayer to the runtime registry without a room, so
+// only UnregisterBot drops it. Room bots use RegisterRoomBot.
 func (svc *Service) RegisterBot(bp *bot.BotPlayer) {
-	svc.bots.register(bp)
+	svc.bots.register(bp, uuid.Nil)
+}
+
+// RegisterRoomBot adds a BotPlayer seated in roomID to the runtime registry.
+// Call this after creating the bot's store.Player row. It is dropped when
+// the bot is removed (UnregisterBot) or the room finishes or closes
+// (ReleaseRoomBots).
+func (svc *Service) RegisterRoomBot(bp *bot.BotPlayer, roomID uuid.UUID) {
+	svc.bots.register(bp, roomID)
 }
 
 // UnregisterBot removes a BotPlayer from the runtime registry.
-// Call this when the bot leaves the room or the room is closed.
+// Call this when the bot leaves the room.
 func (svc *Service) UnregisterBot(playerID uuid.UUID) {
 	svc.bots.unregister(playerID)
+}
+
+// BotLoaded reports whether playerID is held in the in-memory bot registry.
+func (svc *Service) BotLoaded(playerID uuid.UUID) bool {
+	_, ok := svc.bots.get(playerID)
+	return ok
+}
+
+// ReleaseRoomBots drops the bots of roomID from the registry. Call it when
+// the room finishes or closes. A rematch in the same room rebuilds them
+// from their player rows on their first turn (rebuildBot).
+func (svc *Service) ReleaseRoomBots(roomID uuid.UUID) {
+	if svc == nil {
+		return
+	}
+	if n := svc.bots.releaseRoom(roomID); n > 0 {
+		svc.log.Debug("released room bots", "room_id", roomID, "bots", n)
+	}
 }
 
 // WakeBot fires the bot whose turn it is in sessionID, if any. Call it after
@@ -354,7 +433,7 @@ func (svc *Service) playBotTurn(botCtx context.Context, hub *ws.Hub, sessionID, 
 		if bp = svc.rebuildBot(session, botRow); bp == nil {
 			return uuid.Nil, false, false, false
 		}
-		svc.bots.register(bp)
+		svc.bots.register(bp, session.RoomID)
 	}
 
 	var state engine.GameState
