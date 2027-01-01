@@ -265,6 +265,9 @@ jobs:
       matrix:
         module: ${{ fromJson(needs.changes.outputs.go-test) }}
     env:
+      # Container tests fail instead of skipping when Docker is missing
+      # (shared/testutil; also the default whenever CI is set).
+      TESTUTIL_DOCKER: require
       GS_SHARD_GAMES: '^github\.com/recess/game-server/games(/|$)'
       GS_SHARD_CONTAINERS: '^github\.com/recess/game-server/(internal/platform/store|internal/domain/(runtime|lobby)|cmd/bot-runner/internal/runner)$'
     steps:

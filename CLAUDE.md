@@ -28,7 +28,8 @@ The monorepo uses a Go workspace (`go.work`) with 9 modules (8 services +
 itself is not a module, so `go test ./...` there fails.
 
 ```bash
-# Run all Go tests across all modules (needs Docker for testcontainers tests)
+# Run all Go tests across all modules (container tests skip without Docker,
+# fail under CI; TESTUTIL_DOCKER in docs/testing.md)
 make test-go
 make test-go GOTEST_FLAGS="-race -count=1"   # as CI runs them
 

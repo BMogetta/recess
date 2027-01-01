@@ -33,6 +33,7 @@ type OpenBao struct {
 // when t ends.
 func NewOpenBao(t *testing.T) OpenBao {
 	t.Helper()
+	requireDocker(t)
 	ctx := context.Background()
 	tok := make([]byte, 16)
 	if _, err := rand.Read(tok); err != nil {

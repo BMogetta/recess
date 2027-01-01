@@ -29,8 +29,7 @@ const (
 	// was given: the top of codecov.yml's `range`.
 	fallbackTarget = 80.0
 	// autoThreshold mirrors `threshold: 1%` of the patch status.
-	autoThreshold    = 1.0
-	testcontainersGo = "github.com/testcontainers/testcontainers-go"
+	autoThreshold = 1.0
 )
 
 type options struct {
@@ -60,8 +59,9 @@ func main() {
 }
 
 func run(ctx context.Context, o options, stdout, stderr io.Writer) (int, error) {
-	if o.containers != "auto" && o.containers != "on" && o.containers != "off" {
-		return 0, fmt.Errorf("-containers must be auto, on or off, got %q", o.containers)
+	dockerEnv, err := containersEnv(o.containers)
+	if err != nil {
+		return 0, err
 	}
 	root, err := output(ctx, "", "git", "rev-parse", "--show-toplevel")
 	if err != nil {
@@ -122,56 +122,36 @@ func run(ctx context.Context, o options, stdout, stderr io.Writer) (int, error) 
 		return 0, err
 	}
 
-	pkgs := sortedKeys(pkgDirs)
-	runPkgs, skipped, err := splitContainerPackages(ctx, root, pkgs, o.containers, out)
-	if err != nil {
-		return 0, err
-	}
-
 	tmp, err := os.MkdirTemp("", "patchcoverage-")
 	if err != nil {
 		return 0, err
 	}
 	defer func() { _ = os.RemoveAll(tmp) }()
 
-	testsFailed := false
-	var profiles []string
-	if len(runPkgs) > 0 {
-		prof := filepath.Join(tmp, "run.out")
-		args := append(testArgs(o, prof), runPkgs...)
-		if err := goCmd(ctx, root, stderr, args...); err != nil {
-			testsFailed = true
-		}
-		profiles = append(profiles, prof)
-	}
-	if len(skipped) > 0 {
-		// Compile only: the profile lists every block with a zero count, so
-		// the skipped packages' changed lines count as uncovered.
-		prof := filepath.Join(tmp, "skipped.out")
-		args := append(append(testArgs(o, prof), "-run", "^$"), skipped...)
-		if err := goCmd(ctx, root, stderr, args...); err != nil {
-			testsFailed = true
-		}
-		profiles = append(profiles, prof)
+	// Every package runs in full: without Docker the shared/testutil
+	// container helpers skip their tests, so the unit tests of a package
+	// that also has container tests still run and count.
+	prof := filepath.Join(tmp, "run.out")
+	args := append(testArgs(o, prof), sortedKeys(pkgDirs)...)
+	skipped, testErr := goTest(ctx, root, dockerEnv, stderr, args...)
+	testsFailed := testErr != nil
+	if testErr != nil && !errors.As(testErr, new(*exec.ExitError)) {
+		return 0, testErr
 	}
 
 	cov := coverage{}
-	for _, p := range profiles {
-		f, err := os.Open(p) //nolint:gosec // G304: a profile this run wrote to its own temp dir
-		if errors.Is(err, os.ErrNotExist) {
-			continue
-		}
-		if err != nil {
-			return 0, err
-		}
+	if f, err := os.Open(prof); err == nil { //nolint:gosec // G304: a profile this run wrote to its own temp dir
 		err = parseProfile(f, modules, cov)
 		_ = f.Close()
 		if err != nil {
 			return 0, err
 		}
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return 0, err
 	}
 
 	results := patchCoverage(changed, cov)
+	reportSkipped(out, skipped)
 	pass := report(out, results, target, targetNote, len(skipped) > 0)
 	if testsFailed {
 		out.println("FAIL: go test failed (output above); coverage of failing packages may be incomplete.")
@@ -205,7 +185,7 @@ func (p *printer) println(a ...any) {
 }
 
 func testArgs(o options, profile string) []string {
-	args := []string{"test", "-p", strconv.Itoa(o.parallel), "-count=1", "-coverprofile=" + profile}
+	args := []string{"test", "-json", "-p", strconv.Itoa(o.parallel), "-count=1", "-coverprofile=" + profile}
 	if o.race {
 		args = append(args, "-race")
 	}
@@ -234,7 +214,7 @@ func report(out *printer, results []fileResult, target float64, targetNote strin
 	}
 	bound := ""
 	if lowerBound {
-		bound = " (lower bound: container packages were not run)"
+		bound = " (lower bound: container tests were skipped)"
 	}
 	verdict := "PASS"
 	pass := got >= target
@@ -337,76 +317,6 @@ func moduleOf(file string, modules []module) *module {
 	return best
 }
 
-// splitContainerPackages returns the packages to test and, when Docker is
-// not available (or -containers=off), the ones left out because their tests
-// depend on testcontainers.
-func splitContainerPackages(ctx context.Context, root string, pkgs []string, mode string, out *printer) (run, skipped []string, err error) {
-	if mode == "on" || (mode == "auto" && dockerAvailable(ctx)) {
-		return pkgs, nil, nil
-	}
-	importOf, err := importPaths(ctx, root, pkgs)
-	if err != nil {
-		return nil, nil, err
-	}
-	wanted := map[string]bool{}
-	for _, ip := range importOf {
-		wanted[ip] = true
-	}
-	// With -test, each package's test variant ("pkg [pkg.test]") lists the
-	// dependencies of its tests.
-	listing, err := output(ctx, root, "go", append([]string{"list", "-test", "-f", "{{.ImportPath}}\t{{join .Deps \" \"}}"}, pkgs...)...)
-	if err != nil {
-		return nil, nil, err
-	}
-	needsDocker := map[string]bool{}
-	for line := range strings.SplitSeq(strings.TrimSpace(listing), "\n") {
-		ip, deps, _ := strings.Cut(line, "\t")
-		name, variant, _ := strings.Cut(ip, " ")
-		name = strings.TrimSuffix(name, "_test")
-		if !wanted[name] || variant == "" {
-			continue
-		}
-		for d := range strings.FieldsSeq(deps) {
-			if d == testcontainersGo || strings.HasPrefix(d, testcontainersGo+"/") {
-				needsDocker[name] = true
-				break
-			}
-		}
-	}
-	for _, p := range pkgs {
-		if needsDocker[importOf[p]] {
-			skipped = append(skipped, p)
-		} else {
-			run = append(run, p)
-		}
-	}
-	if len(skipped) > 0 {
-		out.println("Container tests are off (no Docker, or -containers=off): these packages need testcontainers, so their tests are not run and their changed lines count as uncovered:")
-		for _, p := range skipped {
-			out.println("  " + p)
-		}
-	}
-	return run, skipped, nil
-}
-
-func importPaths(ctx context.Context, root string, pkgs []string) (map[string]string, error) {
-	m := map[string]string{}
-	for _, p := range pkgs {
-		out, err := output(ctx, root, "go", "list", "-f", "{{.ImportPath}}", p)
-		if err != nil {
-			return nil, err
-		}
-		m[p] = strings.TrimSpace(out)
-	}
-	return m, nil
-}
-
-func dockerAvailable(ctx context.Context) bool {
-	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
-	defer cancel()
-	return exec.CommandContext(ctx, "docker", "info").Run() == nil
-}
-
 // resolveTarget returns the target from -target, or Codecov's coverage of
 // the merge base (falling back to the default branch's latest) minus the
 // patch threshold, which is what `target: auto, threshold: 1%` compares with.
@@ -501,13 +411,32 @@ func output(ctx context.Context, dir, name string, args ...string) (string, erro
 	return string(out), nil
 }
 
-func goCmd(ctx context.Context, dir string, w io.Writer, args ...string) error {
+// goTest runs `go test -json` with extra environment, shows its output
+// through followTestJSON and returns the skipped container tests. The error
+// is an *exec.ExitError when a test or build failed.
+func goTest(ctx context.Context, dir, env string, w io.Writer, args ...string) ([]skippedTest, error) {
 	cmd := exec.CommandContext(ctx, "go", args...) //nolint:gosec // G204: go test with arguments this tool builds
 	cmd.Dir = dir
-	cmd.Env = childEnv()
-	cmd.Stdout = w
+	cmd.Env = append(childEnv(), env)
+	w = &lockedWriter{w: w}
 	cmd.Stderr = w
-	return cmd.Run()
+	stdout, err := cmd.StdoutPipe()
+	if err != nil {
+		return nil, err
+	}
+	if err := cmd.Start(); err != nil {
+		return nil, err
+	}
+	skipped, followErr := followTestJSON(stdout, w)
+	if followErr != nil {
+		// Drain so go test is not blocked on a full pipe.
+		_, _ = io.Copy(io.Discard, stdout)
+	}
+	waitErr := cmd.Wait()
+	if waitErr != nil {
+		return skipped, waitErr
+	}
+	return skipped, followErr
 }
 
 func sortedKeys[V any](m map[string]V) []string {
