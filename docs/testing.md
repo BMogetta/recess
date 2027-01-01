@@ -290,9 +290,15 @@ The config file lists configurations as a base profile plus parameters:
   a panel member meet, so a sweep of N configurations costs games in
   proportion to N rather than N squared, and every rating is measured
   against the same opponents. The results record it and the README says so.
-  The profile sweep in `benchmarks/bots/sweeps/835` uses it; run such a
-  sweep with `-out` pointing at its own directory, so it does not become a
-  game's latest run (or touch `measured.json`).
+  The profile sweeps in `benchmarks/bots/sweeps/835` and `893` use it; run
+  such a sweep with `-out` pointing at its own directory, so it does not
+  become a game's latest run (or touch `measured.json`).
+- A configuration inherits every value its base profile has today that its
+  `params` leave out. Once a profile changes, an old config no longer
+  measures what it did: the 835 configs, run on the current `medium`, put
+  every configuration at temperature 0.03 and tilt 0.5. Pin every axis the
+  sweep holds fixed (the 893 configs set `temperature` and `tilt` to 0), and
+  check each configuration's effective settings in the results.
 - Every game's deal and bot seeds derive from `seed` and the game's identity,
   so the games are identical for any `WORKERS` value; only think times vary.
   `bootstrap` (default 1000) sets the resamples behind each interval.
