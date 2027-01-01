@@ -128,13 +128,18 @@ go test -race -cover -count=1 ./services/user-service/internal/store/
 
 In CI (`.github/workflows/ci.yml`) each Go module gets its own `Test:` job;
 game-server is split into three shards (`games`, `containers`, `rest`) that
-upload coverage under the same Codecov flag. `CI Success` is the required
+upload coverage under the same Codecov flag. Each job restores the newest
+module and build cache of its module and shard (a rolling Actions cache key
+that only `main` runs save), pulls the `shared/testutil` container images
+with retries when its packages use testcontainers, and runs with Ryuk off
+(`TESTCONTAINERS_RYUK_DISABLED`; the runner is discarded after the job). `CI Success` is the required
 check and aggregates all of them.
 
 CI runs only the jobs a change needs, from the groups in
 `.github/paths-filters.yml`; a skipped job counts as passing in `CI Success`:
 
-- `Lint:`, `Tidy:` and `Test:` run for each module whose group matched. A
+- `Lint:` (golangci-lint plus `go mod tidy -diff`) and `Test:` run for
+  each module whose group matched. A
   service's group lists its own directory and every `shared/` package it
   imports (tests included), so a change in `shared/` runs the modules that
   depend on it; `go.work`, `go.work.sum`, `.golangci.yml` and the CI files
@@ -146,7 +151,7 @@ CI runs only the jobs a change needs, from the groups in
   each Go push and daily, and reports after merge what PRs no longer block
   (a new call into an already vulnerable dependency, new advisories against
   unchanged ones).
-- `Frontend`, `Schema Drift`, `Proto check`, `DB migration chain`,
+- `Frontend` and `Frontend fit` (same group), `Schema Drift`, `Proto check`, `DB migration chain`,
   `Validate Compose`, `Paths filter coverage`, `Release scope map`,
   `Release scripts`, `Alert rules`, `Patch coverage tool` and
   `MCP game tool` (type check and tests of `tools/mcp-game`) each have
@@ -580,7 +585,18 @@ For each game scenario it asserts:
   1280x720, 768, 640 and 390 widths; `FIT_TABLE_TILT=tilted npm run test:fit`
   runs the whole suite tilted
 
-Set `FIT_PORT` to use a port other than 3417. Add new games and scenarios to
+Set `FIT_PORT` to use a port other than 3417. CI runs the suite in the
+`Frontend fit (N/3)` jobs, three Playwright shards, against a development
+build instead of the dev server: `npm run build:fit` writes it to
+`dist-fit/` (development mode keeps `/dev/games`), and `FIT_PREVIEW=1`
+makes the config serve it with `vite preview`. The same works locally:
+
+```bash
+npm run build:fit && FIT_PREVIEW=1 npm run test:fit
+```
+
+The dev server transforms modules on demand for every page, which took
+about half of a CI runner's CPU away from the browsers. Add new games and scenarios to
 `frontend/tests/fit/fit.spec.ts`. Specs never measure after a fixed wait: they
 call `waitForSettled` (`frontend/tests/fit/settle.ts`), which waits for fonts,
 finished animations and element boxes that hold still for a few frames, and
@@ -673,7 +689,8 @@ make clean-test                    # remove auth state + fixtures
 ### Configuration
 
 `frontend/playwright.config.ts`:
-- Fully parallel, 4 workers locally, 3 per shard in CI (two shards)
+- Fully parallel, 4 workers locally, 3 per shard in CI (two shards, plus
+  one job for the feature flag specs)
 - Base URL: `http://localhost`
 - 30s timeout per test (a spec that plays a full game with bots raises its own with `test.setTimeout`)
 - Retries: 0 locally, 1 in CI
@@ -767,7 +784,10 @@ How they work (helpers in `frontend/tests/e2e/flags.ts`):
   test-flags`). Then the `flags` project is the teardown of `setup`:
   Playwright starts it only after every other spec of the run has finished,
   and it runs one test at a time. Each CI shard has its own stack and runs
-  the teardown, so the specs skip every shard but the first.
+  the teardown, so the specs skip every shard but the first. CI does not
+  shard them: its two shards run without `E2E_FLAG_SPECS`, and a third job
+  runs only `setup` and `flags` on its own stack, so the serial flag flips
+  no longer make one shard the slowest.
 - A teardown always runs in full, whatever the run selects, which is why it
   is opt-in: `make test-one`, a single file or UI mode never run the flag
   specs. Run them alone with `make test-flags`.
@@ -825,10 +845,11 @@ so the spec fails only on new ones. Treat the baseline as a to-do list:
    an image the filters miss still rebuilds from its real inputs. The images
    reach the test jobs as `docker save` artifacts. Only `main` writes the
    cache; pull requests read it.
-2. Two shards each load the images, boot their own stack with
-   `make up-test PREBUILT=1` (no builds) and run
-   `npx playwright test --shard=N/2`.
-3. On failure the shard blob reports are merged into one HTML report.
+2. Two shards and a flags job each load the images, boot their own stack
+   with `make up-test PREBUILT=1` (no builds) and run
+   `npx playwright test --shard=N/2`, or, in the flags job,
+   `E2E_FLAG_SPECS=1 npx playwright test --project=setup --project=flags`.
+3. On failure the blob reports of every job are merged into one HTML report.
 4. The `Playwright E2E` job aggregates the result under one check name.
 
 It runs
@@ -840,7 +861,8 @@ changes image layers and the main run refreshes the cache (draft PRs only
 with the label). Otherwise every job after `Detect changes` is skipped,
 `Playwright E2E` included, and GitHub counts the skipped required check as
 passing. On failure it uploads the merged HTML report
-(`playwright-report`) and each shard's traces (`playwright-test-results-N`).
+(`playwright-report`) and each job's traces (`playwright-test-results-1`,
+`-2`, `-flags`).
 `Playwright E2E` is a required check of its own in the `main protection`
 ruleset, separate from `CI Success`, so a failed run blocks the merge until
 it passes on a re-run.

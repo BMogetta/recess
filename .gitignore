@@ -15,6 +15,7 @@ coverage.out
 # ── Node / Frontend ──────────────────────────────────────────────────────────
 frontend/node_modules/
 frontend/dist/
+frontend/dist-fit/
 frontend/.vite/
 frontend/coverage/
 

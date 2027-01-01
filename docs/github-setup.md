@@ -193,8 +193,8 @@ The other checks gate what a PR brings in and what it writes to `main`:
   post a passing run over a failure for another reason, and a re-run of an
   old run judges the current PR.
 
-`go mod tidy` is checked inside CI (`Tidy: <module>` jobs, part of
-`CI Success`), so it needs no ruleset entry.
+`go mod tidy` is checked inside CI (a step of the `Lint: <module>` jobs,
+part of `CI Success`), so it needs no ruleset entry.
 
 Emergency direct push: set the ruleset to disabled
 (`gh api repos/OWNER/NAME/rulesets/ID -X PUT -f enforcement=disabled`), push,
@@ -342,7 +342,7 @@ in a new repository with the same name.
   one PR for version updates and one for security updates, so a dependency
   moves in every module at once. Services pull `shared` in through a
   replace directive and build with `GOWORK=off`, so a bump in `shared`
-  alone fails their `Tidy:` jobs and image builds. A new service goes into
+  alone fails the tidy check in their `Lint:` jobs and image builds. A new service goes into
   that list. In the
   frontend, `@opentelemetry/*` packages have their own groups, since they
   peer on each other's versions. Every entry has a 7-day `cooldown`, which

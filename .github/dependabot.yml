@@ -30,8 +30,8 @@ updates:
   # Go workspace modules: shared and every service in go.work, in one entry
   # so they bump together. Each service pulls shared in through a replace
   # directive and builds with GOWORK=off, so a bump in shared alone leaves
-  # every service's go.mod and go.sum behind (the per-module `Tidy:` CI jobs
-  # fail, and so would the image builds). Both groups span every directory,
+  # every service's go.mod and go.sum behind (the tidy check in the per-module
+  # `Lint:` CI jobs fails, and so would the image builds). Both groups span every directory,
   # so each run opens one PR for version updates and one for security
   # updates. The labels are the union of what the labeler gives these paths
   # (auth-service adds area:security). As before, a `chore` commit releases

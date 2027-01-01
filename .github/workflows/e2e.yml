@@ -16,8 +16,10 @@ name: E2E Tests
 #             The images are handed to the test jobs as `docker save` tarball
 #             artifacts. Nothing is pushed to a registry, so pull requests
 #             need no write token.
-#   e2e       two shards, each loading the images and booting its own stack
-#             (make up-test PREBUILT=1), then `playwright test --shard=N/2`.
+#   e2e       two shards plus one flags job, each loading the images and
+#             booting its own stack (make up-test PREBUILT=1); the shards run
+#             `playwright test --shard=N/2`, the flags job only the feature
+#             flag specs.
 #   report    merges the shard blob reports into one HTML report on failure.
 #   Playwright E2E  aggregates the jobs above into one stable check name.
 #
@@ -277,20 +279,25 @@ jobs:
           if-no-files-found: error
 
   e2e:
-    name: "Playwright E2E (${{ matrix.shard }}/${{ strategy.job-total }})"
+    name: "Playwright E2E (${{ matrix.run.label }})"
     needs: [changes, images]
     if: needs.changes.outputs.run == 'true'
     runs-on: ubuntu-latest
-    # Each shard boots its own stack from the prebuilt images, so shards
-    # share no state. Workers per shard are set in playwright.config.ts.
-    # The feature flag specs run last and one at a time in shard 1; each flag
-    # flip waits for SDK polling, so a failing one with its retry takes minutes.
+    # Each job boots its own stack from the prebuilt images, so jobs share no
+    # state. Workers per shard are set in playwright.config.ts. The feature
+    # flag specs run one at a time in their own job (about 70 s of flag
+    # flips): in shard 1 they made it the slowest shard by that much. Each
+    # flag flip waits for SDK polling, so a failing one with its retry takes
+    # minutes.
     timeout-minutes: 35
     strategy:
-      # Let the other shard finish so the merged report is complete.
+      # Let the other jobs finish so the merged report is complete.
       fail-fast: false
       matrix:
-        shard: [1, 2]
+        run:
+          - { label: '1/2', slug: '1', shard: '1/2', flags: '' }
+          - { label: '2/2', slug: '2', shard: '2/2', flags: '' }
+          - { label: 'flags', slug: 'flags', shard: '', flags: '1' }
     env:
       CI: "true"
       TEST_MODE: "true"
@@ -382,10 +389,17 @@ jobs:
       - name: Run Playwright
         working-directory: frontend
         env:
-          SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
-          # Runs the feature flag specs after the others (docs/testing.md).
-          E2E_FLAG_SPECS: "1"
-        run: npx playwright test --shard="$SHARD"
+          SHARD: ${{ matrix.run.shard }}
+          # Only the flags job sets it: the `flags` project is then the
+          # teardown of `setup` (docs/testing.md). In the shards it stays
+          # empty, so their `flags` project has no tests.
+          E2E_FLAG_SPECS: ${{ matrix.run.flags }}
+        run: |
+          if [ -n "$SHARD" ]; then
+            npx playwright test --shard="$SHARD"
+          else
+            npx playwright test --project=setup --project=flags
+          fi
 
       # Every service runs as its own Redis ACL user (shared/redis-keymap.md).
       # A missing grant is refused at runtime and logged even when the
@@ -408,7 +422,7 @@ jobs:
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: blob-report-${{ matrix.shard }}
+          name: blob-report-${{ matrix.run.slug }}
           path: frontend/blob-report/
           retention-days: 1
           if-no-files-found: ignore
@@ -417,7 +431,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: playwright-test-results-${{ matrix.shard }}
+          name: playwright-test-results-${{ matrix.run.slug }}
           path: frontend/test-results/
           retention-days: 14
           if-no-files-found: ignore
@@ -453,14 +467,14 @@ jobs:
           path: frontend/all-blob-reports
           merge-multiple: true
 
-      # No blob means both shards failed before Playwright ran (stack boot,
+      # No blob means every job failed before Playwright ran (stack boot,
       # seed or smoke test): their logs are the report.
       - name: Merge into one HTML report
         id: merge
         working-directory: frontend
         run: |
           if [ ! -d all-blob-reports ]; then
-            echo "No blob reports: the shards failed before Playwright ran."
+            echo "No blob reports: every job failed before Playwright ran."
             exit 0
           fi
           npx playwright merge-reports --reporter html ./all-blob-reports

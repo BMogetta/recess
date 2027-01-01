@@ -10,6 +10,7 @@
     "test": "vitest",
     "test:ui": "vitest --ui",
     "typecheck:tests": "tsc -p tsconfig.json",
+    "build:fit": "NODE_ENV=development vite build --mode development --outDir dist-fit --emptyOutDir",
     "test:fit": "playwright test -c playwright.fit.config.ts"
   },
   "dependencies": {
