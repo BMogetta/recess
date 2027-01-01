@@ -11,7 +11,8 @@
 #
 # default is disabled: a client that connects without a user name is
 # refused. admin is for operators only (the container healthcheck,
-# valkey-cli, the Redis MCP server); no service connects as admin.
+# valkey-cli); no service connects as admin. claude-mcp is the read-only
+# user of the Redis MCP server in .mcp.json.
 user default reset
 user admin reset on >$PASSWORD ~* &* +@all
 user auth-service reset on >$PASSWORD +ping +client|setinfo &player.session.revoked +publish (~session:revoked:* +exists +set) (~player.banned +xgroup|create +xreadgroup +xautoclaim +xack +xpending +xinfo|groups) (~player.banned.dlq +xadd +xlen +xrange +xrevrange +xdel)
@@ -23,3 +24,4 @@ user notification-service reset on >$PASSWORD +ping +client|setinfo &ws:player:*
 user rating-service reset on >$PASSWORD +ping +client|setinfo (%R~session:revoked:* +exists) (~game.session.finished +xgroup|create +xreadgroup +xautoclaim +xack +xpending +xinfo|groups) (~game.session.finished.dlq +xadd +xlen +xrange +xrevrange +xdel)
 user user-service reset on >$PASSWORD +ping +client|setinfo &player.unbanned &player.session.revoked &admin.broadcast.sent +publish +unsubscribe (&asynq:cancel +subscribe) (~session:revoked:* +exists +set) (~rl:admin:ban:* ~rl:admin:unban:* ~rl:admin:role_change:* ~rl:admin:broadcast:* ~rl:admin:dead_letter:* ~rl:admin:report_review:* ~rl:admin:allowed_email:* ~rl:admin:feedback_review:* ~rl:admin:feedback:* ~rl:player:friend_request:* ~rl:player:friendship:* ~rl:player:block:* ~rl:player:mute:* ~rl:player:profile:* ~rl:player:settings:* ~rl:player:report:* +evalsha +eval +hmget +hget +hset +pexpire) (~idem:user-service:* +set +get +del +evalsha +eval) (~player.banned +xadd) (~game.session.finished +xgroup|create +xreadgroup +xautoclaim +xack +xpending +xinfo|groups) (~game.session.finished.dlq +xadd +xlen +xrange +xrevrange +xdel) (~asynq:queues ~asynq:{notification}:t:* ~asynq:{notification}:pending +sadd +evalsha +eval +exists +hset +lpush) (~asynq:queues ~asynq:servers ~asynq:servers:* ~asynq:workers ~asynq:workers:* ~asynq:{user}:* +evalsha +eval +exists +del +get +set +setex +incr +expire +expireat +hset +hget +hmget +hdel +hvals +lpush +rpush +rpoplpush +lrem +lrange +llen +sadd +srem +sismember +smembers +zadd +zrem +zscore +zcard +zrange +zrangebyscore +zrevrange +zremrangebyscore +zremrangebyrank +memory|usage)
 user ws-gateway reset on >$PASSWORD +ping +client|setinfo &ws:room:* &ws:player:* +publish +subscribe +unsubscribe (&player.session.revoked &admin.broadcast.sent +subscribe) (%R~session:revoked:* +exists) (~presence:* +set +del +exists +mget +pexpire +zadd +zrem +zrange +zremrangebyscore +evalsha +eval)
+user claude-mcp reset on >$PASSWORD +@read +@connection -@dangerous +keys %R~*

@@ -125,7 +125,7 @@ services:
     # into URLs: use hex (openssl rand -hex 32).
     entrypoint: ["tini", "--", "/bin/sh", "/usr/local/etc/valkey/start.sh"]
     environment:
-      # admin: operators only (healthcheck, valkey-cli, the Redis MCP server).
+      # admin: operators only (healthcheck, valkey-cli).
       - REDIS_PASSWORD=${REDIS_PASSWORD:-recess}
       - REDIS_PASSWORD_AUTH_SERVICE=${REDIS_PASSWORD_AUTH_SERVICE:-recess-auth-service}
       - REDIS_PASSWORD_BOT_RUNNER=${REDIS_PASSWORD_BOT_RUNNER:-recess-bot-runner}
@@ -136,6 +136,8 @@ services:
       - REDIS_PASSWORD_RATING_SERVICE=${REDIS_PASSWORD_RATING_SERVICE:-recess-rating-service}
       - REDIS_PASSWORD_USER_SERVICE=${REDIS_PASSWORD_USER_SERVICE:-recess-user-service}
       - REDIS_PASSWORD_WS_GATEWAY=${REDIS_PASSWORD_WS_GATEWAY:-recess-ws-gateway}
+      # claude-mcp: the read-only user of the Redis MCP server (.mcp.json).
+      - REDIS_PASSWORD_CLAUDE_MCP=${REDIS_PASSWORD_CLAUDE_MCP:-recess-claude-mcp}
     # noeviction: this server holds Asynq queues (turn timers, match expiry,
     # audit tasks), stream consumer groups, the session denylist and
     # idempotency records, and losing any of them silently breaks the app
@@ -151,7 +153,8 @@ services:
       - --maxmemory-policy
       - "noeviction"
     # Loopback-only on a high port for local MCP/CLI access (valkey-cli or
-    # redis-cli, Redis MCP). Not exposed to the LAN or via cloudflared.
+    # redis-cli, the Redis MCP as claude-mcp). Not exposed to the LAN or via
+    # cloudflared.
     ports:
       - "127.0.0.1:56379:6379"
     networks:

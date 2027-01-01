@@ -63,6 +63,11 @@ CI_ONLY_GROUPS = {
     ],
     # The Patch coverage tool job tests the tool, which parses codecov.yml.
     "patch-coverage-tool": ["scripts/patchcoverage/**", "codecov.yml", ".github/workflows/ci.yml"],
+    # The MCP game tool job; its tests read the game list, rules and schemas.
+    "mcp-game": [
+        "tools/mcp-game/**", "docs/games/**", "shared/schemas/defs/game_id.json",
+        "shared/schemas/defs/*_state.json", ".github/workflows/ci.yml",
+    ],
     # The vuln matrix in ci.yml matches these exact names in the file list.
     "go-deps": [
         "**/go.mod", "**/go.sum", "go.work", "go.work.sum",

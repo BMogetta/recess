@@ -63,6 +63,7 @@ jobs:
       patch-coverage-tool: ${{ steps.filter.outputs.patch-coverage-tool }}
       release-scripts: ${{ steps.filter.outputs.release-scripts }}
       alert-rules: ${{ steps.filter.outputs.alert-rules }}
+      mcp-game: ${{ steps.filter.outputs.mcp-game }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -193,6 +194,30 @@ jobs:
           echo "${RUNNER_TEMP}" >> "$GITHUB_PATH"
       - name: Test the release and deploy scripts
         run: node --test scripts/deploy-bump-pr.test.mjs scripts/release-workflows.test.mjs scripts/github/rulesets.test.mjs
+
+  # The recess-game MCP server (tools/mcp-game, used by Claude Code against
+  # the local stack). Nothing else builds it, so this job type-checks it and
+  # runs its tests (fetch is faked, no stack needed).
+  mcp-game:
+    name: MCP game tool
+    needs: changes
+    if: ${{ needs.changes.outputs.mcp-game == 'true' }}
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: tools/mcp-game
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: tools/mcp-game/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
 
   # `make patch-coverage` is its own module outside go.work, so no module job
   # lints or tests it; this job does, with the workspace off. Its tests also
@@ -761,7 +786,7 @@ jobs:
 
   ci-success:
     name: CI Success
-    needs: [changes, paths-filters, release-scope, release-scripts, patch-coverage-tool, go-lint, go-tidy, go-test, codecov-empty, codecov-notify, go-vuln, db-migrations, frontend-ci, schema-drift, proto-check, gitleaks, workflow-lint, compose-validate, alert-rules]
+    needs: [changes, paths-filters, release-scope, release-scripts, patch-coverage-tool, mcp-game, go-lint, go-tidy, go-test, codecov-empty, codecov-notify, go-vuln, db-migrations, frontend-ci, schema-drift, proto-check, gitleaks, workflow-lint, compose-validate, alert-rules]
     if: always()
     runs-on: ubuntu-latest
     steps:

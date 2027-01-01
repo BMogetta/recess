@@ -149,7 +149,8 @@ CI runs only the jobs a change needs, from the groups in
   unchanged ones).
 - `Frontend`, `Schema Drift`, `Proto check`, `DB migration chain`,
   `Validate Compose`, `Paths filter coverage`, `Release scope map`,
-  `Release scripts`, `Alert rules` and `Patch coverage tool` each have
+  `Release scripts`, `Alert rules`, `Patch coverage tool` and
+  `MCP game tool` (type check and tests of `tools/mcp-game`) each have
   their own group. `Alert rules` runs `make check-alerts`
   (docs/infrastructure/alerts.md).
   Besides `Detect changes` and `CI Success`, only `Gitleaks` and
