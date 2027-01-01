@@ -710,7 +710,9 @@
   );
   /* Bottom strip the app shell keeps empty under the page content so the
      floating button never covers it: the offset, the height and a gap. It is
-     zero with the friends entry in the header (no floating button). */
+     zero with the friends entry in the header (no floating button). The
+     safe-area inset is not added: #root already pads by it, so the strip
+     starts above the inset the button is offset by. */
   --friends-clear: calc(var(--friends-btn-offset) + var(--friends-btn-height) + var(--space-3));
 }
 

@@ -164,11 +164,13 @@ echo ""
 
 # -- unleash (subdomain) --------------------------------------------------------
 # The file provider routes UNLEASH_HOST, plus unleash.localhost unless
-# ENV=production (infra/traefik/config/unleash.yml). Outside production the
+# ENV=production (infra/traefik/config/unleash.yml), read from the running
+# traefik container, not the caller's shell. Outside production the
 # local name must answer; in production it must not be routed.
 echo "unleash (unleash.localhost):"
 actual=$(curl -s -o /dev/null -w "%{http_code}" -H "Host: unleash.localhost" http://localhost/health 2>/dev/null)
-if [ "${ENV:-development}" = "production" ]; then
+stack_env=$(docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' traefik 2>/dev/null | sed -n 's/^ENV=//p' | head -1)
+if [ "${stack_env:-development}" = "production" ]; then
   if [ "$actual" = "404" ] || [ "$actual" = "000" ]; then
     echo -e "  ${GREEN}✓${NC} GET unleash.localhost is not routed in production ($actual)"
     PASS=$((PASS + 1))

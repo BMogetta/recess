@@ -13,8 +13,8 @@ http:
       # Go template (the file provider renders it with the container's
       # environment). The production profile routes only UNLEASH_HOST; any
       # other ENV also keeps unleash.localhost, which the E2E flag specs and
-      # local tooling use. An empty UNLEASH_HOST in production leaves the
-      # router invalid (logged), so Unleash stays unreachable.
+      # local tooling use. Compose always sets UNLEASH_HOST (default
+      # unleash.localhost), so it is never empty here.
       rule: '{{ if eq (env "ENV") "production" }}Host(`{{ env "UNLEASH_HOST" }}`){{ else }}Host(`{{ env "UNLEASH_HOST" }}`) || Host(`unleash.localhost`){{ end }}'
       entrypoints:
         - web
