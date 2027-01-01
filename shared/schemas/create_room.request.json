@@ -10,7 +10,9 @@
     },
     "turn_timeout_secs": {
       "type": "integer",
-      "minimum": 5
+      "minimum": 5,
+      "maximum": 600,
+      "description": "Turn timeout in seconds. The turn timer also clamps it to the game's own limits."
     },
     "solo": {
       "type": "boolean",

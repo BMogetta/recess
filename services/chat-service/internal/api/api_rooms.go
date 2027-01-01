@@ -167,8 +167,12 @@ func handleReportRoomMessage(st store.Store) http.HandlerFunc {
 			return
 		}
 
-		if err := st.ReportRoomMessage(r.Context(), messageID); err != nil {
-			writeError(w, http.StatusNotFound, "message not found")
+		if err := st.ReportRoomMessage(r.Context(), roomID, messageID); err != nil {
+			if errors.Is(err, store.ErrNotFound) {
+				writeError(w, http.StatusNotFound, "message not found")
+				return
+			}
+			writeError(w, http.StatusInternalServerError, "failed to report message")
 			return
 		}
 

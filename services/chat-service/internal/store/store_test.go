@@ -241,13 +241,33 @@ func TestReportRoomMessage(t *testing.T) {
 	roomID := env.seedRoom(t, owner)
 	msg, _ := env.store.SaveRoomMessage(ctx, roomID, owner, "offensive", nil)
 
-	if err := env.store.ReportRoomMessage(ctx, msg.ID); err != nil {
+	if err := env.store.ReportRoomMessage(ctx, roomID, msg.ID); err != nil {
 		t.Fatalf("ReportRoomMessage: %v", err)
 	}
 
 	messages, _, _ := env.store.GetRoomMessages(ctx, roomID, nil, 100)
 	if !messages[0].Reported {
 		t.Error("expected message to be reported")
+	}
+}
+
+func TestReportRoomMessage_OtherRoom(t *testing.T) {
+	env := newTestEnv(t)
+	ctx := context.Background()
+
+	owner := env.seedPlayer(t, "frank")
+	roomID := env.seedRoom(t, owner)
+	otherRoom := env.seedRoom(t, owner)
+	msg, _ := env.store.SaveRoomMessage(ctx, roomID, owner, "offensive", nil)
+
+	err := env.store.ReportRoomMessage(ctx, otherRoom, msg.ID)
+	if !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("ReportRoomMessage through another room: got %v, want ErrNotFound", err)
+	}
+
+	messages, _, _ := env.store.GetRoomMessages(ctx, roomID, nil, 100)
+	if messages[0].Reported {
+		t.Error("message reported through another room")
 	}
 }
 

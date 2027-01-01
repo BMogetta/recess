@@ -9,6 +9,7 @@ interface Props {
   gameName: string
   /** "2-4 players", once the game's limits are known. */
   playerRange: string | null
+  /** Join code; empty for a private room the viewer is not a member of. */
   code: string
   isPrivate: boolean
   isCooperative: boolean
@@ -64,7 +65,8 @@ export function RoomHeader({
         </div>
       </div>
 
-      {!isSolo && (
+      {/* The server sends a private room's code only to its members. */}
+      {!isSolo && code && (
         <div className={styles.codeBlock}>
           <span className={styles.codeLabel}>{t('room.roomCode')}</span>
           <div className={styles.codeRow}>

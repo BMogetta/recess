@@ -22,6 +22,11 @@ import (
 	"github.com/redis/go-redis/v9"
 )
 
+// MaxMoveBodyBytes bounds a move request body. The payload is stored and
+// served back as sent, and the largest real move of any game is a few
+// hundred bytes, so 16 KiB leaves ample room. A larger body gets 400.
+const MaxMoveBodyBytes = 16 << 10
+
 // NewRouter builds and returns the main HTTP router.
 // verifier may be nil: auth middleware is skipped (tests only).
 // rdb may be nil: the per-player rate limits are skipped (tests only).
@@ -128,7 +133,7 @@ func NewRouter(
 		r.With(requireRole(sharedmw.RoleManager)).Get("/admin/stats", handleGetSystemStats(st, rdb))
 		r.With(requireRole(sharedmw.RoleManager), validate("force_close_session.request"), forceCloseLimit, sharedmw.Audited(audit.ActionSessionForceClosed)).Delete("/sessions/{sessionID}", handleForceCloseSession(rt, hub))
 		r.Get("/sessions/{sessionID}/history", handleGetSessionHistory(st, rt, lobbyService))
-		r.With(moveLimit, validate("apply_move.request"), idem).Post("/sessions/{sessionID}/move", handleMove(rt, hub, st))
+		r.With(moveLimit, sharedmw.MaxBodySize(MaxMoveBodyBytes), validate("apply_move.request"), idem).Post("/sessions/{sessionID}/move", handleMove(rt, hub, st))
 
 		// Debug-only routes (TEST_MODE or ALLOW_DEBUG_SCENARIOS=true).
 		// Used to load specific game states for QA without playing through

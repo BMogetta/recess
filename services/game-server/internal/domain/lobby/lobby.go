@@ -78,6 +78,33 @@ type RoomView struct {
 	ActiveSessionID string            `json:"active_session_id,omitempty"`
 }
 
+// isPrivate reports whether the room is joined only by code.
+func (v RoomView) isPrivate() bool { return v.Settings["room_visibility"] == "private" }
+
+// ForViewer returns the view as viewerID may see it: a private room's join
+// code only reaches its owner and its seated players. Everyone else (a
+// spectator, a player who opened the room from a list) gets no code.
+func (v RoomView) ForViewer(viewerID uuid.UUID) RoomView {
+	if !v.isPrivate() || v.Room.OwnerID == viewerID {
+		return v
+	}
+	for _, p := range v.Players {
+		if p.ID == viewerID {
+			return v
+		}
+	}
+	return v.WithoutPrivateCode()
+}
+
+// WithoutPrivateCode returns the view without a private room's join code,
+// for audiences that are not known to be members (room broadcasts, lists).
+func (v RoomView) WithoutPrivateCode() RoomView {
+	if v.isPrivate() {
+		v.Room.Code = ""
+	}
+	return v
+}
+
 // GameRegistry is a read-only view of the game plugin registry.
 type GameRegistry interface {
 	Get(id string) (engine.Game, error)
@@ -574,9 +601,8 @@ func (svc *Service) resolveTimeout(ctx context.Context, room store.Room) (*int, 
 	return &secs, nil
 }
 
-// GetRoom returns the full view of a room by ID.
-// The room code is always included — this endpoint is used by room participants
-// who already know which room they're in.
+// GetRoom returns the full view of a room by ID, join code included. Callers
+// that serve it to a player pass it through RoomView.ForViewer.
 func (svc *Service) GetRoom(ctx context.Context, roomID uuid.UUID) (RoomView, error) {
 	room, err := svc.store.GetRoom(ctx, roomID)
 	if err != nil {
@@ -607,10 +633,7 @@ func (svc *Service) ListWaitingRooms(ctx context.Context, limit, offset int) ([]
 		}
 		// Redact the join code for private rooms so it never reaches
 		// clients who haven't been given the code out-of-band.
-		if v.Settings["room_visibility"] == "private" {
-			v.Room.Code = ""
-		}
-		views = append(views, v)
+		views = append(views, v.WithoutPrivateCode())
 	}
 	return views, total, nil
 }

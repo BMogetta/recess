@@ -82,7 +82,7 @@ type Store interface {
 	// HideRoomMessage hides the message and writes the audit:record task in
 	// the same transaction.
 	HideRoomMessage(ctx context.Context, roomID, messageID uuid.UUID, audit taskoutbox.Task) error
-	ReportRoomMessage(ctx context.Context, messageID uuid.UUID) error
+	ReportRoomMessage(ctx context.Context, roomID, messageID uuid.UUID) error
 
 	// Direct messages
 	SaveDM(ctx context.Context, senderID, receiverID uuid.UUID, content string, gif *MessageGif) (DirectMessage, error)

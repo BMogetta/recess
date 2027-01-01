@@ -5,7 +5,10 @@
   "type": "object",
   "properties": {
     "id": { "type": "string" },
-    "code": { "type": "string" },
+    "code": {
+      "type": "string",
+      "description": "Join code. Empty for a private room unless the caller is its owner or holds a seat, and in room lists and broadcasts."
+    },
     "game_id": { "type": "string" },
     "owner_id": { "type": "string" },
     "status": {

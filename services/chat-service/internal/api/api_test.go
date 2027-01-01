@@ -37,6 +37,7 @@ type mockStore struct {
 	taskErr       error
 	dmReadWindows map[string]uuid.UUID // "actor|conversation" → open record ID
 	hideErr       error                // HideRoomMessage fails with it
+	reportErr     error                // ReportRoomMessage fails with it
 	conversations []store.DMConversation
 }
 
@@ -137,9 +138,17 @@ func (m *mockStore) auditRecord(t *testing.T, i int) events.AuditRecord {
 	return rec
 }
 
-func (m *mockStore) ReportRoomMessage(_ context.Context, messageID uuid.UUID) error {
-	m.reported[messageID] = true
-	return nil
+func (m *mockStore) ReportRoomMessage(_ context.Context, roomID, messageID uuid.UUID) error {
+	if m.reportErr != nil {
+		return m.reportErr
+	}
+	for _, msg := range m.roomMessages[roomID] {
+		if msg.ID == messageID {
+			m.reported[messageID] = true
+			return nil
+		}
+	}
+	return store.ErrNotFound
 }
 
 func (m *mockStore) IsRoomParticipant(_ context.Context, roomID, playerID uuid.UUID) (bool, error) {
@@ -1030,9 +1039,10 @@ func TestMarkDMConversationRead_NotifiesSender(t *testing.T) {
 func TestReportRoomMessage(t *testing.T) {
 	st := newMockStore()
 	roomID := uuid.New()
-	messageID := uuid.New()
 	playerID := uuid.New()
 	st.participants[st.participantKey(roomID, playerID)] = true
+	msg, _ := st.SaveRoomMessage(context.Background(), roomID, uuid.New(), "bad", nil)
+	messageID := msg.ID
 
 	router := newTestRouter(st)
 	rec := postJSONAs(t, router, "/api/v1/rooms/"+roomID.String()+"/messages/"+messageID.String()+"/report", playerID, sharedmw.RolePlayer, nil)
@@ -1043,6 +1053,36 @@ func TestReportRoomMessage(t *testing.T) {
 
 	if !st.reported[messageID] {
 		t.Error("expected message to be reported")
+	}
+}
+
+func TestReportRoomMessage_OtherRoomNotFound(t *testing.T) {
+	st := newMockStore()
+	roomA, roomB := uuid.New(), uuid.New()
+	playerID := uuid.New()
+	st.participants[st.participantKey(roomB, playerID)] = true
+	msg, _ := st.SaveRoomMessage(context.Background(), roomA, uuid.New(), "bad", nil)
+
+	router := newTestRouter(st)
+	rec := postJSONAs(t, router, "/api/v1/rooms/"+roomB.String()+"/messages/"+msg.ID.String()+"/report", playerID, sharedmw.RolePlayer, nil)
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("expected 404, got %d: %s", rec.Code, rec.Body.String())
+	}
+	if st.reported[msg.ID] {
+		t.Fatal("message of another room was reported")
+	}
+}
+
+func TestReportRoomMessage_StoreFailure(t *testing.T) {
+	st := newMockStore()
+	st.reportErr = errors.New("db down")
+	roomID, playerID := uuid.New(), uuid.New()
+	st.participants[st.participantKey(roomID, playerID)] = true
+
+	router := newTestRouter(st)
+	rec := postJSONAs(t, router, "/api/v1/rooms/"+roomID.String()+"/messages/"+uuid.NewString()+"/report", playerID, sharedmw.RolePlayer, nil)
+	if rec.Code != http.StatusInternalServerError {
+		t.Fatalf("expected 500, got %d: %s", rec.Code, rec.Body.String())
 	}
 }
 
