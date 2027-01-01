@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"errors"
 	"log/slog"
 	"net/http"
 
@@ -41,6 +42,10 @@ func (h *Handler) HandleTestLogin(w http.ResponseWriter, r *http.Request) {
 
 	if err := h.startFamily(w, r, player); err != nil {
 		slog.ErrorContext(r.Context(), "auth: start test session", "player_id", player.ID, "error", err)
+		if errors.Is(err, errSigningUnavailable) {
+			writeSigningUnavailable(w)
+			return
+		}
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
 	}

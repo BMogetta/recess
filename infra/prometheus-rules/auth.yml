@@ -1,0 +1,19 @@
+# Local alert rules for auth-service. The metric is documented in
+# docs/security.md ("Signing in OpenBao transit"). Check with:
+# promtool check rules infra/prometheus-rules/*.yml
+groups:
+  - name: recess-auth
+    rules:
+      # OpenBao is not in auth-service's /readyz, so a signer outage keeps
+      # every replica in rotation and shows up only here: sign-in and
+      # refresh answer 503 signing_unavailable. The `for` skips a single
+      # blip (a request that raced an OpenBao restart); failures that keep
+      # coming for 5 minutes mean nobody can sign in or refresh.
+      - alert: AuthTokenSigningFailing
+        expr: sum(increase(recess_auth_token_signings_total{result=~"failed|unavailable"}[5m])) > 0
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "auth-service cannot sign access tokens: sign-in and refresh are failing"
+          description: "{{ $value }} signatures failed or were refused in the last 5m. Check that OpenBao is up and unsealed, that auth-service's OpenBao token can read and sign with the transit key, and that a key version is in JWT_PUBLIC_KEYS (auth-service logs carry the error)."

@@ -20,7 +20,8 @@ Recess is a **microservices monorepo**. All services live under `services/`, sha
 auth-service is the only service that can mint access tokens: it signs them
 with an Ed25519 key (EdDSA, `kid` header), held in memory (`JWT_SIGNING_KEY`)
 or kept in OpenBao's transit engine (`JWT_SIGNER=openbao-transit`, where
-sign-in then depends on OpenBao at runtime). Every service
+sign-in and refresh then depend on OpenBao at runtime and answer 503
+`signing_unavailable` while it is down; every other route keeps working). Every service
 verifies them locally in the shared auth middleware with the public keys in
 `JWT_PUBLIC_KEYS` (one, or two during a rotation), so authentication needs no
 call to auth-service. auth-service also derives its refresh token and OAuth
@@ -46,7 +47,7 @@ Every service serves two probes on its HTTP port, with no Traefik route:
 | Service | `/readyz` checks | Left out, and why |
 |---------|------------------|-------------------|
 | `game-server` | Postgres, Valkey | user-service: no request path waits on it |
-| `auth-service` | Postgres, Valkey | |
+| `auth-service` | Postgres, Valkey | OpenBao (transit signer): only sign-in and refresh sign, and they answer 503 `signing_unavailable` while it is down; failing readiness would also stop `/auth/me`, logout and the JWKS. Watched by `recess_auth_token_signings_total` and the `AuthTokenSigningFailing` alert |
 | `user-service` | Postgres, Valkey | the dead-letter owners: only the admin dead-letter view needs them, and it lists an owner that does not answer as unavailable |
 | `chat-service` | Postgres, Valkey | user-service: only DM permission checks, which fail closed |
 | `ws-gateway` | Valkey, user-service | game-server: only room sockets need it, and the game is down with it anyway |

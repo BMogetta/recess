@@ -119,31 +119,47 @@ Which version signs: the newest version OpenBao still signs with (at or above
 `JWT_PUBLIC_KEYS`. A version created by a rotation in OpenBao is therefore
 never used before it is listed, and rotating in OpenBao alone cannot produce
 tokens other services refuse. auth-service re-reads the key's public half
-(`GET /v1/<mount>/keys/<key>`) at most once a minute when it signs, on every
-readiness probe, and on a refresh when its last OpenBao call failed or is more
-than 10 s old. No lock is held across an OpenBao call.
+(`GET /v1/<mount>/keys/<key>`) at most once a minute when it signs, and
+before a sign-in or refresh when its last OpenBao call failed or is more than
+10 s old. No lock is held across an OpenBao call.
 
 Runtime dependency: every sign-in (GitHub, bot, test) and every refresh signs
-in OpenBao. With the transit signer `/readyz` probes OpenBao by reading the
-key, and answers 503 `failing: ["openbao"]` when OpenBao is down or sealed,
-the token cannot read the key, the key is not `ed25519`, or no version is in
-`JWT_PUBLIC_KEYS`. An OpenBao outage therefore takes every auth-service
-replica out of rotation: sign-in, refresh, `/auth/me` and logout are
-unreachable until OpenBao is back. Token verification in the other services
-never calls OpenBao or auth-service, so players with a valid access token keep
-playing until it expires. auth-service starts without OpenBao (it logs a
-warning and stays not ready).
+in OpenBao. OpenBao is not a readiness dependency: `/readyz` checks only
+Postgres and Valkey, so an OpenBao outage leaves every replica in rotation and
+`/auth/me`, `/auth/me/capabilities`, logout and the JWKS keep working. Only
+the two routes that sign refuse, with a stable error code:
 
-Before the probe notices an outage, requests still reach auth-service.
-Sign-ins then fail (GitHub redirects with `internal_error`, bot and test login
-answer 500). `POST /auth/refresh` asks the signer before it rotates the
-refresh token and answers 503 when OpenBao is known to be failing, so the
-refresh token stays valid for a retry: rotating first and then failing to sign
-would leave the client with an already exchanged token, which revokes the
-family once the grace window is over. The check trusts an OpenBao call that
-succeeded in the last 10 s, so OpenBao failing inside that window, or a token
-that can still read the key but no longer sign, still takes the rotate then
-500 path.
+| Route | Answer while signing fails |
+|-------|----------------------------|
+| `POST /auth/refresh` | 503 `{"error":"signing_unavailable"}` |
+| `POST /auth/bot-login`, `GET /auth/test-login` | 503 `{"error":"signing_unavailable"}` |
+| `GET /auth/github/callback` | redirect to `/?error=signing_unavailable` (the browser flow's error convention) |
+
+Token verification in the other services never calls OpenBao or auth-service,
+so players with a valid access token keep playing until it expires.
+auth-service starts without OpenBao (it logs a warning and answers
+`signing_unavailable` until the key can sign).
+
+Before it changes any state, a sign-in or refresh asks the signer whether
+OpenBao can sign (the pre-flight check). It trusts an OpenBao call that
+succeeded in the last 10 s and otherwise reads the key, and it refuses when
+OpenBao is down or sealed, the token cannot read the key, the key is not
+`ed25519`, or no version is in `JWT_PUBLIC_KEYS`. A refused sign-in starts no
+session family. A refused refresh leaves the refresh token unexchanged and
+valid for a retry: rotating first and then failing to sign would leave the
+client with an already exchanged token, which revokes the family once the
+grace window is over. OpenBao failing after the check passed (inside the 10 s
+window, or a token that can still read the key but no longer sign) still
+answers `signing_unavailable`; the refresh token is then already rotated, and
+a retry with it inside the 10 s grace window gets the new pair, while a
+sign-in leaves an unused family behind that expires on its own.
+
+Monitoring: `recess_auth_token_signings_total{result}` counts every
+signature on sign-in and refresh by outcome: `signed`, `failed` (the signer
+returned an error) and `unavailable` (the pre-flight check refused). The
+alert `AuthTokenSigningFailing` (`infra/prometheus-rules/auth.yml`) fires when
+failures continue for 5 minutes. It only sees attempts: with no sign-ins or
+refreshes, an OpenBao outage raises nothing until the next one.
 
 Each OpenBao call has a 5 s timeout, ignores `HTTP_PROXY`, and does not follow
 redirects (the token header would follow them). Errors carry the HTTP status
@@ -225,8 +241,8 @@ Compose profile (`docker-compose.openbao.yml`):
 Sign in as usual; the `kid` of the `recess_session` cookie is the transit
 key's. `make up` and the other targets keep the local signer. OpenBao keeps
 everything in memory, so after the `openbao` container is recreated or
-restarted (auth-service then fails `/readyz` with `openbao`), run `make
-up-openbao` again: it sets up a new key and restarts the services with its
+restarted (sign-in and refresh then answer `signing_unavailable`), run
+`make up-openbao` again: it sets up a new key and restarts the services with its
 public key. `make down` stops these containers too.
 
 #### Rotating a derived key
