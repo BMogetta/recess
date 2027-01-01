@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { type AppError, catchToAppError, error, ok, toAppError } from '@/utils/errors'
+import { catchToAppError, error, ok, toAppError } from '@/utils/errors'
 
 // ---------------------------------------------------------------------------
 // Result helpers

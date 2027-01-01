@@ -48,6 +48,6 @@ describe('addRecent', () => {
     const next = addRecent(many, GRIN)
     expect(next).toHaveLength(MAX_RECENTS)
     expect(next[0]).toBe(GRIN)
-    expect(next.at(-1)?.emoji).toBe(`e${MAX_RECENTS - 2}`)
+    expect(next[next.length - 1]?.emoji).toBe(`e${MAX_RECENTS - 2}`)
   })
 })

@@ -1,6 +1,6 @@
 import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vitest'
 import { RoundSummary } from '../RoundSummary'
 
 const basePlayers = [
@@ -22,7 +22,7 @@ const basePlayers = [
   },
 ]
 
-let onDismiss: ReturnType<typeof vi.fn>
+let onDismiss: Mock<() => void>
 
 function renderSummary(props: Partial<Parameters<typeof RoundSummary>[0]> = {}) {
   return render(

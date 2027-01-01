@@ -29,12 +29,18 @@ vi.mock('@/stores/roomStore', () => ({
     selector({ presenceMap: { p1: true, p2: false } }),
 }))
 
+const joined = {
+  role: 'player',
+  created_at: '2026-01-01T00:00:00Z',
+  joined_at: '2026-01-01T00:00:00Z',
+} as const
+
 const players: RoomPlayer[] = [
-  { id: 'p1', username: 'Alice', is_bot: false, seat: 0 },
-  { id: 'p2', username: 'Bob', is_bot: false, seat: 1 },
+  { id: 'p1', username: 'Alice', is_bot: false, seat: 0, ...joined },
+  { id: 'p2', username: 'Bob', is_bot: false, seat: 1, ...joined },
 ]
 
-const botPlayer: RoomPlayer = { id: 'bot1', username: 'BotCarl', is_bot: true, seat: 2 }
+const botPlayer: RoomPlayer = { id: 'bot1', username: 'BotCarl', is_bot: true, seat: 2, ...joined }
 
 const baseProps = {
   players,

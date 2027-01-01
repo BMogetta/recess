@@ -42,7 +42,6 @@ import { resetAuthRefreshForTests } from '../authRefresh'
 // ---------------------------------------------------------------------------
 
 let mockFetch: ReturnType<typeof vi.fn>
-let locationHref: string
 
 beforeEach(() => {
   resetAuthRefreshForTests()
@@ -51,7 +50,6 @@ beforeEach(() => {
   vi.stubGlobal('fetch', mockFetch)
 
   // Intercept window.location.href assignments
-  locationHref = ''
   Object.defineProperty(window, 'location', {
     value: { href: '', protocol: 'https:', host: 'example.com' },
     writable: true,
