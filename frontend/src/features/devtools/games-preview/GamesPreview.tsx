@@ -46,13 +46,30 @@ import {
 import { applyForgedProvenanceMove } from './forgedProvenanceFixtures'
 import styles from './GamesPreview.module.css'
 import { KitPlayground } from './KitPlayground'
+import {
+  type GamesPreviewSelection,
+  PREVIEW_THEMES,
+  PREVIEW_VIEWS,
+  type PreviewLang,
+  type PreviewTheme,
+  type PreviewView,
+} from './options'
 import { applyProtocolMove } from './protocolFixtures'
 import { REPLAY_PLAYERS, rootAccessReplayMoves, ticTacToeReplayMoves } from './replayFixtures'
 import { SheetPreview } from './SheetPreview'
 import { SoloPreview } from './SoloPreview'
 
-export const PREVIEW_THEMES = ['dark', 'light', 'slate', 'ivory'] as const
-export type PreviewTheme = (typeof PREVIEW_THEMES)[number]
+export {
+  type GamesPreviewSelection,
+  PREVIEW_FRAMES,
+  PREVIEW_LANGS,
+  PREVIEW_THEMES,
+  PREVIEW_VIEWS,
+  type PreviewFrame,
+  type PreviewLang,
+  type PreviewTheme,
+  type PreviewView,
+} from './options'
 
 export const THEME_LABELS: Record<PreviewTheme, string> = {
   dark: 'Obsidian',
@@ -60,17 +77,6 @@ export const THEME_LABELS: Record<PreviewTheme, string> = {
   slate: 'Slate',
   ivory: 'Ivory',
 }
-
-export const PREVIEW_VIEWS = [
-  'kit',
-  'dice',
-  'sheet',
-  'gallery',
-  'replay',
-  'solo',
-  ...PREVIEW_GAMES,
-] as const
-export type PreviewView = (typeof PREVIEW_VIEWS)[number]
 
 const VIEW_LABELS: Record<PreviewView, string> = {
   kit: 'Card kit',
@@ -86,25 +92,6 @@ const VIEW_LABELS: Record<PreviewView, string> = {
   containmentprotocol: 'Containment Protocol',
   bureaucracy: 'Bureaucracy',
   forgedprovenance: 'Forged Provenance',
-}
-
-export const PREVIEW_FRAMES = ['preview', 'app'] as const
-/**
- * 'preview' shows the preview toolbars; 'app' hides them behind a stand-in
- * of the real app header, so a game gets exactly the space it has in a real
- * session (used by the fit checks).
- */
-export type PreviewFrame = (typeof PREVIEW_FRAMES)[number]
-
-export const PREVIEW_LANGS = ['en', 'es'] as const
-export type PreviewLang = (typeof PREVIEW_LANGS)[number]
-
-export interface GamesPreviewSelection {
-  game: PreviewView
-  scenario: PreviewScenario
-  theme: PreviewTheme
-  frame?: PreviewFrame
-  lang?: PreviewLang
 }
 
 interface Props extends GamesPreviewSelection {

@@ -19,37 +19,24 @@ import {
   PREVIEW_LANGS,
   PREVIEW_THEMES,
   type PreviewLang,
-  type PreviewTheme,
   Segmented,
   THEME_LABELS,
   usePreviewTheme,
 } from '../games-preview/GamesPreview'
 import styles from '../games-preview/GamesPreview.module.css'
+import { ME, NOTIFICATIONS, ROOM_ID, setLobbyScenario, setRoomScenario } from './fixtures'
+import { installMockServer } from './mockServer'
 import {
   LOBBY_SCENARIOS,
   type LobbyScenario,
-  ME,
-  NOTIFICATIONS,
-  ROOM_ID,
+  type PagePreviewSelection,
+  PREVIEW_PAGES,
+  type PreviewPage,
   ROOM_SCENARIOS,
   type RoomScenario,
-  setLobbyScenario,
-  setRoomScenario,
-} from './fixtures'
-import { installMockServer } from './mockServer'
+} from './options'
 
-export const PREVIEW_PAGES = [
-  'lobby',
-  'room',
-  'profile',
-  'friends',
-  'dms',
-  'notifications',
-  'settings',
-  'login',
-  'admin',
-] as const
-export type PreviewPage = (typeof PREVIEW_PAGES)[number]
+export { type PagePreviewSelection, PREVIEW_PAGES, type PreviewPage } from './options'
 
 const PAGE_LABELS: Record<PreviewPage, string> = {
   lobby: 'Lobby',
@@ -61,16 +48,6 @@ const PAGE_LABELS: Record<PreviewPage, string> = {
   settings: 'Settings',
   login: 'Login',
   admin: 'Admin',
-}
-
-export interface PagePreviewSelection {
-  page: PreviewPage
-  theme: PreviewTheme
-  /** Which room state the Room page shows. */
-  room?: RoomScenario
-  /** Which game list the Lobby page shows. */
-  lobby?: LobbyScenario
-  lang?: PreviewLang
 }
 
 const ROOM_LABELS: Record<RoomScenario, string> = {

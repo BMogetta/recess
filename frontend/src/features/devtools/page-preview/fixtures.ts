@@ -28,6 +28,9 @@ import type {
   SystemStats,
 } from '@/lib/schema-generated.zod'
 import { defaultAvatarSpec } from '@/ui/avatar'
+import type { LobbyScenario, RoomScenario } from './options'
+
+export { LOBBY_SCENARIOS, type LobbyScenario, ROOM_SCENARIOS, type RoomScenario } from './options'
 
 // ---------------------------------------------------------------------------
 // Static API fixtures for the dev page preview. Shapes follow the generated
@@ -158,19 +161,6 @@ export const ROOM: GetRoomResponse = {
   settings: { turn_timeout: '60', tokens_to_win: '7' },
 }
 
-/** Room states the dev preview can show, picked with the preview's Room control. */
-export const ROOM_SCENARIOS = [
-  'host',
-  'guest',
-  'private',
-  'alone',
-  'full',
-  'five',
-  'spectator',
-  'solo',
-] as const
-export type RoomScenario = (typeof ROOM_SCENARIOS)[number]
-
 const roomScenarios: Record<RoomScenario, () => GetRoomResponse> = {
   host: () => ROOM,
   guest: () => ({
@@ -227,10 +217,6 @@ let roomScenario: RoomScenario = 'host'
 export function setRoomScenario(scenario: RoomScenario) {
   roomScenario = scenario
 }
-
-/** Lobby states the dev preview can show, picked with the preview's Lobby control. */
-export const LOBBY_SCENARIOS = ['default', 'solo'] as const
-export type LobbyScenario = (typeof LOBBY_SCENARIOS)[number]
 
 let lobbyScenario: LobbyScenario = 'default'
 

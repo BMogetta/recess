@@ -14,7 +14,7 @@ import {
   type AvatarSpec,
   randomAvatarSpec,
 } from './avatarSpec'
-import { avatarDataUri } from './renderAvatar'
+import { useAvatarRenderer } from './useAvatarUri'
 
 type PartKey = Exclude<AvatarOptionKey, `${string}Color`>
 type ColorKey = Extract<AvatarOptionKey, `${string}Color`>
@@ -202,6 +202,7 @@ function PartRow({
   const current = draft.options[part]
   const index = values.indexOf(current)
   const picker = usePopover()
+  const renderAvatar = useAvatarRenderer()
   const partName = t(`avatar.parts.${part}`)
 
   const step = (delta: number) => onChange(values[(index + delta + values.length) % values.length])
@@ -286,7 +287,7 @@ function PartRow({
                 }}
                 {...testId(`avatar-${part}-option-${value}`)}
               >
-                <img src={avatarDataUri(preview)} alt='' className={styles.thumbImg} />
+                <img src={renderAvatar?.(preview)} alt='' className={styles.thumbImg} />
               </button>
             )
           })}

@@ -1,17 +1,19 @@
 import { createFileRoute, redirect } from '@tanstack/react-router'
-import { PREVIEW_SCENARIOS, type PreviewScenario } from '@/features/devtools/games-preview/fixtures'
+import { GamesPreview } from '@/features/devtools/games-preview/GamesPreview'
 import {
-  GamesPreview,
   type GamesPreviewSelection,
   PREVIEW_FRAMES,
   PREVIEW_LANGS,
+  PREVIEW_SCENARIOS,
   PREVIEW_THEMES,
   PREVIEW_VIEWS,
   type PreviewFrame,
   type PreviewLang,
+  type PreviewScenario,
   type PreviewTheme,
   type PreviewView,
-} from '@/features/devtools/games-preview/GamesPreview'
+} from '@/features/devtools/games-preview/options'
+import { i18n } from '@/lib/i18n'
 
 function pick<T extends string>(options: readonly T[], value: unknown, fallback: T): T {
   return options.includes(value as T) ? (value as T) : fallback
@@ -35,6 +37,10 @@ export const Route = createFileRoute('/dev/games')({
       ? { lang: search.lang as PreviewLang }
       : {}),
   }),
+  // Locales other than English load on demand; have the one the URL asks
+  // for ready before the preview mounts, so it switches in one step.
+  loaderDeps: ({ search }) => ({ lang: search.lang }),
+  loader: ({ deps }) => (deps.lang ? i18n.loadLanguages(deps.lang) : undefined),
   component: GamesPreviewRoute,
 })
 

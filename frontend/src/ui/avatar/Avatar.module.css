@@ -9,6 +9,10 @@
   background: var(--color-bg-elevated);
   object-fit: cover;
   user-select: none;
+  /* While the lazy renderer loads the image has no src, and browsers would
+     draw a labelled avatar's alt text in the circle. The name stays
+     available to assistive technology. */
+  color: transparent;
 }
 
 .xs {

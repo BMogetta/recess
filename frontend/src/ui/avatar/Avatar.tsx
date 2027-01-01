@@ -1,7 +1,7 @@
 import { testId } from '@/utils/testId'
 import styles from './Avatar.module.css'
 import type { AvatarSpec } from './avatarSpec'
-import { avatarDataUri } from './renderAvatar'
+import { useAvatarUri } from './useAvatarUri'
 import { usePlayerAvatar } from './usePlayerAvatar'
 
 /**
@@ -58,7 +58,8 @@ export function Avatar({
 }: AvatarProps) {
   // usePlayerAvatar returns the default without fetching when disabled.
   const saved = usePlayerAvatar(playerId, spec === undefined)
-  const uri = avatarDataUri(spec ?? saved)
+  // Undefined until the renderer chunk loads: the empty circle shows.
+  const uri = useAvatarUri(spec ?? saved)
   return (
     <img
       src={uri}

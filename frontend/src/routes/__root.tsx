@@ -16,6 +16,7 @@ import { SystemBanner } from '@/features/system-status/SystemBanner'
 import alertsStyles from '@/features/system-status/topAlerts.module.css'
 import { auth, DEFAULT_SETTINGS, playerSettings, wsPlayerUrl } from '@/lib/api'
 import { getDeviceContextAttrs } from '@/lib/device'
+import { i18n } from '@/lib/i18n'
 import { clearCachedSettings, loadCachedSettings, saveCachedSettings } from '@/lib/settingsCache'
 import {
   cuesOf,
@@ -30,6 +31,7 @@ import { emitErrorLog } from '@/lib/telemetry'
 import { useSettingsStore } from '../stores/settingsStore'
 import { useSocketStore } from '../stores/socketStore'
 import { useAppStore } from '../stores/store'
+import { loadAvatarRenderer } from '../ui/avatar/useAvatarUri'
 import { GatewayNotices } from '../ui/GatewayNotices'
 import { ToastProvider } from '../ui/Toast'
 import { VersionBadge } from '../ui/VersionBadge'
@@ -175,9 +177,16 @@ export const Route = createRootRoute({
       // is no flash of default values.
       if (useSettingsStore.getState().hydratedFor !== p.id) {
         setSettings(loadCachedSettings(p.id) ?? DEFAULT_SETTINGS)
+        // Locales other than English load on demand: wait for the cached
+        // one here too, so the first render is already in that language.
+        const language = useSettingsStore.getState().settings.language
+        if (language) await i18n.loadLanguages(language).catch(() => {})
       }
       setPlayer(p)
       connectGateway(wsPlayerUrl(p.id))
+      // Signed-in pages show avatars: fetch the lazy renderer now, during the
+      // splash, instead of when the first avatar mounts.
+      loadAvatarRenderer().catch(() => {})
 
       // Fetch fresh settings from the backend in the background.
       // Non-fatal: cached or default values remain on failure, and changes

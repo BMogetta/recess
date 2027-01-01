@@ -4,6 +4,7 @@ import { borderwatchFixture } from './borderwatchFixtures'
 import { bureaucracyFixture } from './bureaucracyFixtures'
 import { centralYardFixture } from './centralYardFixtures'
 import { forgedProvenanceFixture } from './forgedProvenanceFixtures'
+import type { PreviewGame, PreviewScenario } from './options'
 import { protocolFixture } from './protocolFixtures'
 
 // ---------------------------------------------------------------------------
@@ -12,27 +13,8 @@ import { protocolFixture } from './protocolFixtures'
 // without a running backend.
 // ---------------------------------------------------------------------------
 
-export const PREVIEW_SCENARIOS = [
-  'start',
-  'mid',
-  'myTurn',
-  'opponentTurn',
-  'gameOver',
-  'spectator',
-  'sellBonus',
-  'roundEnd',
-  'stalled',
-  'fullHand',
-  'claimable',
-  'ordersTargeting',
-  'drawPhase',
-  'scoutReturn',
-  'postStates',
-  'finalRound',
-  'victory',
-  'defeat',
-] as const
-export type PreviewScenario = (typeof PREVIEW_SCENARIOS)[number]
+export { PREVIEW_GAMES, PREVIEW_SCENARIOS, type PreviewGame, type PreviewScenario } from './options'
+
 type CommonScenario = Exclude<
   PreviewScenario,
   | 'sellBonus'
@@ -415,17 +397,6 @@ function ticTacToeFixture(scenario: CommonScenario): PreviewFixture<TicTacToeSta
       }
   }
 }
-
-export const PREVIEW_GAMES = [
-  'rootaccess',
-  'tictactoe',
-  'centralyard',
-  'borderwatch',
-  'containmentprotocol',
-  'bureaucracy',
-  'forgedprovenance',
-] as const
-export type PreviewGame = (typeof PREVIEW_GAMES)[number]
 
 const COMMON_SCENARIOS: readonly CommonScenario[] = [
   'start',

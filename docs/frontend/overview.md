@@ -65,6 +65,13 @@ Each feature is a directory under `src/features/` with components, hooks, and AP
 
 Features import directly from subfolders -- there are no barrel exports.
 
+Routes are code split (`autoCodeSplitting`), but a route's `validateSearch`,
+`beforeLoad` and their imports stay in the eager route tree, which ships with
+the entry bundle. Import only small modules there: the dev preview routes
+validate against `games-preview/options.ts` and `page-preview/options.ts`,
+which hold the option lists and import no components, so the previews load
+only when their route does.
+
 ## Stores
 
 State is split across five domain-focused Zustand stores under `src/stores/`:
@@ -122,6 +129,10 @@ recents and skin tones are toolbars (one tab stop, arrow keys inside).
 `useInsertAtCaret` inserts the chosen emoji at the caret, replacing any
 selection, respects the input's `maxLength` and puts focus back on the input
 right after the emoji.
+
+The picker itself (`EmojiPickerPanel`, with frimousse) is a separate chunk:
+the button fetches it when a player points at or focuses it, and the open
+popover shows the loading line until it arrives, then focuses the search.
 
 The `emoji_skin_tone` setting (`default` plus the five Fitzpatrick tones) is
 set from the picker or from Settings > Appearance. The sender's client applies
@@ -334,6 +345,8 @@ empty, so a volume from before this token needs `make reset`.
 Two languages supported: English (`en.json`) and Spanish (`es.json`) in `src/locales/`.
 
 Flat namespace with section prefixes: `common.*`, `settings.*`, `lobby.*`, `game.*`, etc. Language changes are persisted in player settings and applied via `i18n.changeLanguage()`.
+
+English is bundled (it is the start language and the fallback); every other locale is its own chunk, loaded by a small i18next backend in `src/lib/i18n.ts` the first time it is needed. `i18n.changeLanguage()` switches only once the bundle has loaded, so text never shows raw keys, and the root route waits for the cached language before the first render. A new locale is one more entry in `LAZY_LOCALES`. Unit tests load Spanish up front in `src/test/setup.ts`.
 
 **Positional keys for cross-service contracts.** When the backend publishes an identifier that the frontend renders as text — e.g. achievement tier names — the backend stores the i18n key, not the resolved string. Achievements follow the positional scheme `achievements.{key}.name`, `achievements.{key}.description`, `achievements.{key}.tiers.{N}.name`, `achievements.{key}.tiers.{N}.description`, with `{{threshold}}` interpolation for tiered descriptions. The registry infra lives in `shared/achievements/`; definitions auto-register from leaf packages via `init()`: `shared/achievements/global/` for game-agnostic achievements and `shared/achievements/games/{game}/` for per-game ones. Binaries that need the registry populated (currently `user-service`) blank-import the packages in their `main.go`. The frontend fetches the aggregated registry from `GET /api/v1/achievements/definitions` via TanStack Query (`keys.achievementDefinitions()`) and resolves the keys through i18next; translations live in `src/locales/{en,es}.json`. Downstream consumers (notification-service, WS events) carry the key verbatim and resolve at render time.
 

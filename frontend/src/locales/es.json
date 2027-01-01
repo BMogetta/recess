@@ -2132,6 +2132,7 @@
     "picker": "Selector de emoji",
     "search": "Buscar emoji",
     "loading": "Cargando emoji...",
+    "loadFailed": "No se pudo cargar el selector de emoji.",
     "empty": "No se encontraron emoji",
     "recent": "Usados recientemente",
     "skinTone": "Tono de piel",
