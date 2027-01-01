@@ -2,6 +2,10 @@
 
 React 19 + TypeScript SPA served via Nginx in Docker. All API calls go through Traefik -- the frontend never talks to services directly.
 
+The image build gzips the hashed JS and CSS under `dist/assets/` (`gzip -9 -k`),
+and nginx serves those `.gz` copies with `gzip_static` and `Vary: Accept-Encoding`
+to clients that accept gzip; others get the originals.
+
 ## Stack
 
 | Layer | Technology |
