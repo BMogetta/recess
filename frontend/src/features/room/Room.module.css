@@ -13,6 +13,16 @@
   --room-row-max: 240px;
   --room-start-min: 280px;
   --room-sheet-max: 640px;
+  /* Strip kept empty under the room for the floating Friends button (fixed
+     at the bottom-left, see FriendsPanel.module.css): its offset, height and
+     a gap, from the shared --friends-btn-* tokens. The room scrolls above the
+     strip, so nothing passes under it. With the friends entry in the header
+     there is no button and no strip. */
+  --room-friends-clear: calc(
+    var(--friends-btn-offset) +
+    var(--friends-btn-height) +
+    var(--space-3)
+  );
 
   /* Avatars and seals grow a little with the viewport height on desktop. */
   --room-avatar: clamp(48px, 6.5vh, 76px);
@@ -20,9 +30,13 @@
   flex: 1;
   display: flex;
   flex-direction: column;
-  /* The bottom gutter keeps the floating version badge clear of the
-     action bar once the page is scrolled to the end. */
-  padding: var(--space-5) var(--space-6) var(--space-12);
+  /* The room scrolls on its own, inside the app shell (see
+     `.app-shell:has([data-room-page])` in global.css), and ends above the
+     Friends button's strip instead of letting content pass under it. */
+  min-height: 0;
+  margin-bottom: var(--room-friends-clear);
+  overflow-y: auto;
+  padding: var(--space-5) var(--space-6) var(--space-5);
 }
 
 .loading {
@@ -536,6 +550,37 @@
 
 .seatAddBot {
   margin-top: var(--space-1);
+}
+
+:global(:root[data-friends-entry="header"]) .root {
+  --room-friends-clear: 0px;
+}
+
+/* The whole empty seat opens the bot menu: the trigger covers the seat, and
+   the pill (in flow, under the waiting text) is its visible label. */
+.seatTrigger {
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  background: transparent;
+  border: none;
+  border-radius: inherit;
+  cursor: var(--cursor-pointer);
+}
+
+.seat:has(.seatTrigger:hover) .seatAddBot,
+.seat:has(.seatTrigger[aria-expanded="true"]) .seatAddBot {
+  color: var(--color-text-primary);
+  background: var(--color-bg-hover);
+}
+
+.seatTrigger[aria-disabled="true"] {
+  cursor: var(--cursor-not-allowed);
+}
+
+.seatTrigger:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--color-focus-ring);
 }
 
 .spectatorCount {
@@ -1086,7 +1131,7 @@
 
 @media (max-width: 768px) {
   .root {
-    padding: var(--space-4) var(--space-4) var(--space-12);
+    padding: var(--space-4) var(--space-4) var(--space-4);
   }
 
   .header {

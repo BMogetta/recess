@@ -76,6 +76,11 @@ export function Room({ roomId }: { roomId: string }) {
   const [botProfiles, setBotProfiles] = useState<BotProfile[]>([])
   const [selectedProfile, setSelectedProfile] = useState('medium')
   const [addingBot, setAddingBot] = useState(false)
+  // Index (among the empty seats) of the seat an add started from.
+  const [addingSeatIndex, setAddingSeatIndex] = useState<number | null>(null)
+  // Bumped after a seat add was applied to the view: moves focus off the
+  // seat that just filled (see the effect below).
+  const [seatFocusTick, setSeatFocusTick] = useState(0)
   const [botError, setBotError] = useState<AppError | null>(null)
   const [gameHasBotAdapter, setGameHasBotAdapter] = useState(false)
   const [removingBotId, setRemovingBotId] = useState<string | null>(null)
@@ -124,7 +129,7 @@ export function Room({ roomId }: { roomId: string }) {
   const refresh = useCallback(() => {
     const seq = ++refreshSeqRef.current
     const startedAtRev = useRoomStore.getState().settingsRev
-    rooms
+    return rooms
       .get(roomId)
       .then(v => {
         // A response for the previous room (the route keeps this component
@@ -152,6 +157,19 @@ export function Room({ roomId }: { roomId: string }) {
   useEffect(() => {
     refresh()
   }, [refresh])
+
+  // After a bot was added from an empty seat, the seat that held focus may be
+  // gone: move focus to the first empty seat still there, else to the toolbar
+  // button. Focus that is already somewhere real is left alone.
+  useEffect(() => {
+    if (seatFocusTick === 0) return
+    const active = document.activeElement
+    if (active && active !== document.body && active.isConnected) return
+    const target =
+      document.querySelector<HTMLElement>('[data-empty-seat] [aria-haspopup="menu"]') ??
+      document.querySelector<HTMLElement>('[data-panel="bot"]')
+    target?.focus()
+  }, [seatFocusTick])
 
   // --- WebSocket connection --------------------------------------------------
   useEffect(() => {
@@ -282,13 +300,32 @@ export function Room({ roomId }: { roomId: string }) {
       refreshRef.current()
       // Only close the add-bot panel, not one the host opened meanwhile.
       if (activePopoverRef.current === 'bot') {
-        // The empty seat that opened it is about to be filled and unmounted,
-        // so hand focus to the toolbar button instead.
+        // The panel opens from the toolbar, but keep focus off a trigger that
+        // the new bot may unmount: hand it to the toolbar button.
         panelTriggerRef.current = null
         closePanel(true)
       }
     }
     setAddingBot(false)
+  }
+
+  // Adds a bot the way the panel does (the server seats it at the lowest
+  // free seat) without touching the panel's state.
+  async function handleAddSeatBot(profile: string, seatIndex: number) {
+    setAddingSeatIndex(seatIndex)
+    const [err] = await bots
+      .add(roomId, player.id, profile)
+      .then(p => ok(p))
+      .catch(e => error(catchToAppError(e)))
+    if (err) {
+      toast.showError(err)
+    } else {
+      // The seat the menu opened from fills and unmounts with the refreshed
+      // view, and focus would fall to <body> with it.
+      await refreshRef.current()
+      setSeatFocusTick(n => n + 1)
+    }
+    setAddingSeatIndex(null)
   }
 
   async function handleRemoveBot(botId: string) {
@@ -481,7 +518,7 @@ export function Room({ roomId }: { roomId: string }) {
   })()
 
   return (
-    <div className={styles.root} {...testAttr('socket-status', socketStatus)}>
+    <div className={styles.root} data-room-page='' {...testAttr('socket-status', socketStatus)}>
       <ConnectionBanner status={socketStatus} />
 
       <div className={styles.frame}>
@@ -515,8 +552,15 @@ export function Room({ roomId }: { roomId: string }) {
               onMute={handleMute}
               onUnmute={handleUnmute}
               onRemoveBot={handleRemoveBot}
-              onAddBot={
-                showBotButton && hasOpenSlot ? trigger => openPanel('bot', trigger) : undefined
+              seatBots={
+                showBotButton && hasOpenSlot
+                  ? {
+                      profiles: botProfiles,
+                      gameId: room.game_id,
+                      addingIndex: addingSeatIndex,
+                      onAddBot: handleAddSeatBot,
+                    }
+                  : undefined
               }
               toolbar={
                 <RoomToolbar

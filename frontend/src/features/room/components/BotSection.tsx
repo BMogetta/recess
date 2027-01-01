@@ -2,7 +2,7 @@ import { useEffect, useId, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { BotProfile } from '@/lib/schema-generated.zod'
 import { ErrorMessage } from '@/ui/ErrorMessage'
-import { botDisplayName } from '@/utils/botNames'
+import { botDisplayName, botProfileName } from '@/utils/botNames'
 import type { AppError } from '@/utils/errors'
 import { testId } from '@/utils/testId'
 import styles from '../Room.module.css'
@@ -40,10 +40,7 @@ export function BotSection({
     selectRef.current?.focus()
   }, [])
   const hintId = useId()
-  const profileName = (name: string) =>
-    KNOWN_PROFILES.has(name)
-      ? t(`bots.profile.${name}`)
-      : name.charAt(0).toUpperCase() + name.slice(1)
+  const profileName = (name: string) => botProfileName(t, name)
   const known = KNOWN_PROFILES.has(selectedProfile)
   // Measured by the bot benchmark; absent for a profile or game it did not rate.
   const strengthOf = (p: BotProfile | undefined) => (gameId ? p?.strength?.[gameId] : undefined)

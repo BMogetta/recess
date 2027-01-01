@@ -244,6 +244,25 @@ at once and closes an open panel, since its anchor is gone. At 640px and
 below, header placement tightens the header icon gaps and visually hides the
 RECESS wordmark so the row still fits a 320px phone.
 
+The room page keeps clear of the floating button: it scrolls inside the app
+shell (`.app-shell:has([data-room-page])` fits the shell to the viewport) and
+ends above a strip reserved for the button (`--room-friends-clear` in
+`Room.module.css`, derived from the `--friends-btn-offset` and
+`--friends-btn-height` tokens in `global.css` that the button itself uses), so
+seats and actions never pass under it. With `friends_entry` set to `header`
+(`data-friends-entry="header"` on `<html>`) there is no strip. `tests/fit/room.spec.ts`
+checks it.
+
+Room owners add a bot from an empty seat: the whole seat is the trigger of a
+`Menu` (`SeatBotMenu`) that lists the same bot profiles as the add-bot panel,
+and choosing one calls the same `POST /api/v1/rooms/{id}/bots` request. The
+server seats the bot at the lowest free seat, so it takes the first free seat
+whichever empty seat was clicked. The trigger is named "Add Bot" (no seat
+number, since the seat is not chosen), shows "Adding..." only on the seat that
+started the add, and every trigger is `aria-disabled` while an add is in flight;
+afterwards focus moves to the first empty seat left, else to the toolbar Add
+Bot button. The toolbar's Add Bot button and its panel stay as they are.
+
 While the panel is open it polls `GET /api/v1/players/{id}/friend-games`
 every 15 seconds (with presence). A friend in a game gets an accent presence
 dot with a ring and a "Playing <game>" line under their name; when the

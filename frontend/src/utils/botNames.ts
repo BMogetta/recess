@@ -50,3 +50,13 @@ export function withBotDisplayNames<P extends NamedPlayer>(
     return n === undefined ? p : { ...p, username: botDisplayName(t, p.bot_profile, n) }
   })
 }
+
+/**
+ * Label of a bot profile in the current language: the translated name for
+ * the built-in profiles, the capitalized profile id for any other.
+ */
+export function botProfileName(t: TFunction, name: string): string {
+  return KNOWN_PROFILES.has(name)
+    ? t(`bots.profile.${name}`)
+    : name.charAt(0).toUpperCase() + name.slice(1)
+}

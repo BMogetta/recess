@@ -169,6 +169,8 @@ export function applyPreferences(s: PlayerSettingMap): void {
     'data-font',
     s.font_family && s.font_family !== FontFamily.House ? s.font_family : null,
   )
+  // Layouts that keep clear of the floating Friends button read this.
+  setAttr(el, 'data-friends-entry', s.friends_entry === FriendsEntry.Header ? 'header' : null)
   setAttr(el, 'data-font-size', s.font_size && s.font_size !== 'medium' ? s.font_size : null)
   setAttr(el, 'data-accent', s.accent && s.accent !== Accent.Default ? s.accent : null)
   setAttr(el, 'data-density', s.density === Density.Compact ? Density.Compact : null)

@@ -696,6 +696,30 @@
   --line-height-tight: 1.4;
   --line-height-base: 1.6;
   --line-height-loose: 1.8;
+
+  /* The floating Friends button (FriendsPanel.module.css): its offset from
+     the bottom-left corner and an upper bound of its height (two paddings,
+     two borders, a line of text or the 16px badge). Pages that must stay
+     clear of it (the room) derive their clearance from these. */
+  --friends-btn-offset: 28px;
+  --friends-btn-height: calc(
+    var(--space-2) *
+    2 +
+    2px +
+    max(16px, var(--text-xs) * var(--line-height-base))
+  );
+}
+
+@media (max-width: 768px) {
+  :root {
+    --friends-btn-offset: 16px;
+  }
+}
+
+@media (max-width: 640px) {
+  :root {
+    --friends-btn-offset: 12px;
+  }
 }
 /* -----------------------------------------------------------------------------
    5. LAYOUT & SHAPE
@@ -871,6 +895,12 @@ body::before {
 }
 
 .app-shell:has([data-game-page] [data-game-table]) {
+  height: 100%;
+  overflow: hidden;
+}
+
+/* A room scrolls inside the shell and ends above the floating Friends button. */
+.app-shell:has([data-room-page]) {
   height: 100%;
   overflow: hidden;
 }

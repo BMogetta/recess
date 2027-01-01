@@ -2,7 +2,7 @@ import { type ReactNode, useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { friends } from '@/features/friends/api'
 import { mutes } from '@/features/room/api'
-import type { RoomPlayer } from '@/lib/schema-generated.zod'
+import type { BotProfile, RoomPlayer } from '@/lib/schema-generated.zod'
 import { useRoomStore } from '@/stores/roomStore'
 import { useAppStore } from '@/stores/store'
 import { Avatar } from '@/ui/avatar'
@@ -12,6 +12,7 @@ import { catchToAppError, error, ok } from '@/utils/errors'
 import { testId } from '@/utils/testId'
 import styles from '../Room.module.css'
 import { PlayerDropdown } from './PlayerDropdown'
+import { SeatBotMenu } from './SeatBotMenu'
 
 interface PlayerListProps {
   players: RoomPlayer[]
@@ -25,8 +26,18 @@ interface PlayerListProps {
   onMute: (id: string) => void
   onUnmute: (id: string) => void
   onRemoveBot: (id: string) => void
-  /** When set, empty seats offer a shortcut to the add-bot panel (host only). */
-  onAddBot?: (trigger: HTMLElement) => void
+  /**
+   * When set, empty seats open a menu of bot profiles (host only); choosing
+   * one calls `onAddBot` with the profile name.
+   */
+  seatBots?: {
+    profiles: BotProfile[]
+    /** The room's game: picks each profile's measured strength for it. */
+    gameId?: string
+    /** Index (among the empty seats) of the seat an add started from, while in flight. */
+    addingIndex: number | null
+    onAddBot: (profile: string, index: number) => void
+  }
   /** Room tools, shown on the same row as the heading. */
   toolbar?: ReactNode
 }
@@ -56,7 +67,7 @@ export function PlayerList({
   onMute,
   onUnmute,
   onRemoveBot,
-  onAddBot,
+  seatBots,
   toolbar,
 }: PlayerListProps) {
   const { t } = useTranslation()
@@ -259,6 +270,7 @@ export function PlayerList({
               // biome-ignore lint/suspicious/noArrayIndexKey: empty seats are positional
               key={i}
               className={`${styles.seat} ${styles.empty}`}
+              data-empty-seat=''
               {...testId(`empty-seat-${i}`)}
             >
               <span className={styles.seatNumber} aria-hidden='true'>
@@ -268,17 +280,18 @@ export function PlayerList({
                 <span className={styles.emptySlot}>+</span>
               </span>
               <div className={styles.seatInfo}>
-                <span className={styles.waitingText}>{t('room.waitingForPlayer')}</span>
-                {onAddBot && (
-                  <button
-                    type='button'
-                    className={`btn btn-ghost btn-sm ${styles.seatAddBot}`}
-                    onClick={e => onAddBot(e.currentTarget)}
-                    aria-label={t('room.addBotToSeat', { n: players.length + i + 1 })}
-                    {...testId(`empty-seat-add-bot-${i}`)}
-                  >
-                    {t('room.addBot')}
-                  </button>
+                <span className={styles.waitingText} {...testId(`empty-seat-waiting-${i}`)}>
+                  {t('room.waitingForPlayer')}
+                </span>
+                {seatBots && (
+                  <SeatBotMenu
+                    index={i}
+                    profiles={seatBots.profiles}
+                    gameId={seatBots.gameId}
+                    locked={seatBots.addingIndex !== null}
+                    adding={seatBots.addingIndex === i}
+                    onAddBot={profile => seatBots.onAddBot(profile, i)}
+                  />
                 )}
               </div>
             </li>

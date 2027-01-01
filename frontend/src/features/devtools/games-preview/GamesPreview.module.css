@@ -14,6 +14,12 @@
   min-height: 0;
 }
 
+/* A room scrolls inside the page like the real room page does. */
+.root:has([data-room-page]) {
+  height: 100%;
+  min-height: 0;
+}
+
 .header {
   display: flex;
   align-items: center;

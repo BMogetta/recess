@@ -130,8 +130,10 @@ A signed-in player hears the lobby profile they chose everywhere outside a
 game (lobby, rooms, profiles, replays). The live game page plays that game's
 music from the loading screen on; players do not choose it, and the lobby
 setting does not turn it off (the music volume does). The game's music
-outlives the page by two seconds, so a rematch, which remounts the page and
-loads the new session, keeps it playing. Signed out, nothing plays.
+outlives the page by two seconds when the next page is another game page or a
+room page, so a rematch (which remounts the page and loads the new session, or
+falls back to the room) keeps it playing; leaving for any other page (the lobby after a forfeit) releases it at
+once and the lobby music crossfades in. Signed out, nothing plays.
 
 The `lobby_music` player setting (Settings > Sound > Lobby music) stores the
 profile id or `off`, in the player settings like `ui_sound_profile`. A stored
@@ -166,7 +168,7 @@ but no place plays them yet.
 
 ### Playback
 
-- A place change crossfades (3 s) from what plays now to the new place's
+- A place change crossfades (`PLACE_CROSSFADE_S`, 1 s) from what plays now to the new place's
   first track; a next track already scheduled for a handover is dropped. Staying in the same place (a rematch of the same game, a
   volume change) does not restart it.
 - A track that repeats for the whole visit and is made to loop is looped by

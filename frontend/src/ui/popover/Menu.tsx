@@ -29,6 +29,10 @@ export interface MenuProps {
    * `<testId>-panel` on the menu.
    */
   testId?: string
+  /** The menu cannot open now (`aria-disabled`: the trigger keeps focus). */
+  disabled?: boolean
+  /** Work started from the menu is in flight (`aria-busy`). */
+  busy?: boolean
   children: ReactNode
 }
 
@@ -48,6 +52,8 @@ export function Menu({
   triggerClassName,
   menuClassName,
   testId,
+  disabled = false,
+  busy = false,
   children,
 }: MenuProps) {
   const pop = usePopover({ kind: 'menu' })
@@ -56,6 +62,7 @@ export function Menu({
   const [focusLast, setFocusLast] = useState(false)
 
   function onTriggerKeyDown(e: ReactKeyboardEvent<HTMLButtonElement>) {
+    if (disabled) return
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault()
       setFocusLast(e.key === 'ArrowUp')
@@ -107,7 +114,10 @@ export function Menu({
         className={triggerClassName}
         aria-label={label}
         {...pop.triggerProps}
+        aria-disabled={disabled || undefined}
+        aria-busy={busy || undefined}
         onClick={() => {
+          if (disabled) return
           setFocusLast(false)
           pop.toggle()
         }}
