@@ -8,6 +8,16 @@
   "templating": {
     "list": [
       {
+        "name": "job",
+        "label": "Go runtime job",
+        "type": "query",
+        "datasource": { "uid": "prometheus" },
+        "query": "label_values(go_goroutines, job)",
+        "includeAll": true,
+        "multi": true,
+        "current": { "text": "All", "value": "$__all" }
+      },
+      {
         "name": "service",
         "type": "query",
         "datasource": { "uid": "prometheus" },
@@ -133,42 +143,42 @@
     },
     {
       "id": 7,
-      "title": "Go runtime — goroutines (game-server)",
+      "title": "Go runtime — goroutines",
       "type": "timeseries",
       "gridPos": { "x": 0, "y": 21, "w": 8, "h": 6 },
       "targets": [
         {
           "datasource": { "uid": "prometheus" },
-          "expr": "go_goroutines{job=\"game-server\"}",
-          "legendFormat": "goroutines"
+          "expr": "go_goroutines{job=~\"${job}\"}",
+          "legendFormat": "{{job}}"
         }
       ]
     },
     {
       "id": 8,
-      "title": "Go runtime — heap in use (game-server)",
+      "title": "Go runtime — heap in use",
       "type": "timeseries",
       "gridPos": { "x": 8, "y": 21, "w": 8, "h": 6 },
       "fieldConfig": { "defaults": { "unit": "bytes" } },
       "targets": [
         {
           "datasource": { "uid": "prometheus" },
-          "expr": "go_memstats_heap_inuse_bytes{job=\"game-server\"}",
-          "legendFormat": "heap in use"
+          "expr": "go_memstats_heap_inuse_bytes{job=~\"${job}\"}",
+          "legendFormat": "{{job}}"
         }
       ]
     },
     {
       "id": 9,
-      "title": "Go runtime — GC pause max (game-server)",
+      "title": "Go runtime — GC pause max",
       "type": "timeseries",
       "gridPos": { "x": 16, "y": 21, "w": 8, "h": 6 },
       "fieldConfig": { "defaults": { "unit": "s" } },
       "targets": [
         {
           "datasource": { "uid": "prometheus" },
-          "expr": "go_gc_duration_seconds{job=\"game-server\", quantile=~\"1(\\\\.0)?\"}",
-          "legendFormat": "max GC pause"
+          "expr": "go_gc_duration_seconds{job=~\"${job}\", quantile=~\"1(\\\\.0)?\"}",
+          "legendFormat": "{{job}}"
         }
       ]
     },

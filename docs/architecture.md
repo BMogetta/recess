@@ -151,6 +151,32 @@ router right after the panic recoverer:
   `trace_id` and `span_id`; `sloglint` in `.golangci.yml` enforces it
   outside tests.
 
+#### Grafana dashboards
+
+Grafana provisions every JSON file in `infra/grafana/provisioning/dashboards`
+(same folder, `prometheus`, `postgres` and `loki` datasource UIDs). Metrics
+reach Prometheus two ways: scraped from each service's `/metrics` (the
+`recess_*` and `go_*` series, label `job`) and pushed through the collector
+(the `otel_*` series, label `service_name`).
+
+| Dashboard (uid) | Charts |
+|-----------------|--------|
+| Backend (`recess-backend`) | Traefik rate, errors and latency per router, plus Go runtime for the services picked in the `job` variable |
+| Services RED (`recess-service-red`) | Rate, 5xx ratio, p50/p95/p99 per service and per route from `otel_http_server_request_duration_seconds`; game-server's `recess_http_*` |
+| Games (`recess-games`) | `recess_moves_total` by game; sessions started and finished, active and per mode read from the `game_sessions` table (no counter exists for them) |
+| Queues and DLQ (`recess-queues`) | Asynq queue size by state, processed, failed, paused, latency; stream processed by result, handler duration, pending, lag, oldest pending age and DLQ length |
+| WebSocket (`recess-websocket`) | Active connections, presence visibility failures, throttled messages and rate-limit closes |
+| Readiness (`recess-readiness`) | `recess_ready` per service and `recess_readiness_check` per dependency |
+| Auth and Rate Limits (`recess-auth-ratelimits`) | Token signings by result, player and admin rate-limited actions |
+| DB Pool and gRPC (`recess-db-grpc`) | `otel_pgxpool_*` pool state, DB operation latency, gRPC client rate, latency and failures |
+| Collector Pipeline (`recess-otel-collector`) | `otelcol_*` receiver, processor and exporter throughput, refusals, exporter queue, collector memory |
+| Go Runtime (`recess-go-runtime`) | Goroutines, heap, GC, CPU, memory and file descriptors for every service (`job` variable) |
+| Bot Analytics, Web Vitals, JS Errors, Service Logs | Bot MMR, browser vitals and errors, Loki logs |
+
+Panels for failure counters (5xx, failed tasks, DLQ length, refusals, rate
+limits) legitimately read zero on a healthy stack. When adding a metric,
+chart it in the matching dashboard in the same change.
+
 ## Communication Patterns
 
 ### REST/JSON (frontend <-> services)
