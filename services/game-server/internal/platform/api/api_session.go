@@ -420,10 +420,20 @@ func handleRematch(lobbySvc *lobby.Service, rt *runtime.Service, hub *ws.Hub) ht
 			return
 		}
 
-		votes, totalPlayers, roomID, rematchReady, sessionMode, err := rt.VoteRematch(r.Context(), sessionID, playerID)
+		vote, err := rt.CastRematchVote(r.Context(), sessionID, playerID)
 		if err != nil {
 			writeRuntimeError(w, err)
 			return
+		}
+		votes, totalPlayers, roomID, rematchReady, sessionMode := vote.Votes, vote.TotalPlayers, vote.RoomID, vote.Claimed, vote.Mode
+		if vote.NewOwnerID != nil {
+			// The claim freed the seat of an owner who withdrew: clients in
+			// the room (and in it again if the start falls back to it) learn
+			// the new owner as on a leave.
+			hub.Broadcast(r.Context(), roomID, ws.Event{
+				Type:    ws.EventOwnerChanged,
+				Payload: map[string]any{"owner_id": vote.NewOwnerID},
+			})
 		}
 		if rematchReady {
 			// This request won the rematch claim, so it starts the next

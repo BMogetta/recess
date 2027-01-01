@@ -23,7 +23,11 @@
     "created_at": { "type": "string", "format": "date-time" },
     "deleted_at": { "type": "string", "format": "date-time" },
     "seat": { "type": "integer" },
-    "joined_at": { "type": "string", "format": "date-time" }
+    "joined_at": { "type": "string", "format": "date-time" },
+    "withdrawn": {
+      "type": "boolean",
+      "description": "True for a player who surrendered the room's current session (running, or the last finished one) and left it while the others played on. The seat stays for the result until a rematch frees it; the player is no longer in the room and sees it as a spectator. Absent otherwise."
+    }
   },
   "required": ["id", "username", "role", "is_bot", "created_at", "seat", "joined_at"]
 }

@@ -322,7 +322,17 @@ type Store interface {
 	ListRoomPlayers(ctx context.Context, roomID uuid.UUID) ([]RoomPlayer, error)
 	// IsPlayerInActiveRoom returns true if the player is in any room with
 	// status 'waiting' or 'in_progress'. Used to prevent joining multiple rooms.
+	// A seat whose player withdrew from the room's latest session after
+	// taking it does not count: that player is free to create or join
+	// another room. A seat taken again later (the room reopened) counts.
 	IsPlayerInActiveRoom(ctx context.Context, playerID uuid.UUID) (bool, error)
+	// RemoveWithdrawnSeats deletes the seats of roomID whose players withdrew
+	// from sessionID and returns those players. A rematch calls it before it
+	// reopens the room, so a withdrawn player is not pulled back into it. The
+	// seats left are renumbered 0..n-1 in seat order under the room row lock,
+	// so the freed seats leave no gap for the engine order, the fixed first
+	// mover setting, results and events to disagree on.
+	RemoveWithdrawnSeats(ctx context.Context, roomID, sessionID uuid.UUID) ([]uuid.UUID, error)
 	// ListPlayersInGame returns, for each of playerIDs seated in an
 	// in-progress room with an unfinished session, that room's game. Players
 	// not in a game are absent. At most one entry per player.

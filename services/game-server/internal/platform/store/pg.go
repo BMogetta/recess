@@ -132,7 +132,7 @@ func (s *PGStore) CreateBotPlayer(ctx context.Context, username, profile string)
 }
 
 func (s *PGStore) UpdateRoomOwner(ctx context.Context, roomID, newOwnerID uuid.UUID) error {
-	_, err := s.pool.Exec(ctx,
+	_, err := s.db().Exec(ctx,
 		`UPDATE rooms SET owner_id = $1, updated_at = NOW() WHERE id = $2`,
 		newOwnerID, roomID,
 	)
@@ -432,6 +432,14 @@ func (s *PGStore) RemovePlayerFromRoom(ctx context.Context, roomID, playerID uui
 	return nil
 }
 
+// IsPlayerInActiveRoom skips a seat whose player withdrew from the room's
+// latest session, like ListActiveSessions and ListPlayersInGame skip it for
+// the running one: the seat stays for the session's result, but no longer
+// holds the player. The latest session, finished or not, so the seat stays
+// free between the finish and the room's status update (and if that update
+// is lost); a rematch claim frees the seat before the room waits again. Only
+// a seat taken before the withdrawal is skipped: a player who takes a seat
+// again once the room reopened is held by it.
 func (s *PGStore) IsPlayerInActiveRoom(ctx context.Context, playerID uuid.UUID) (bool, error) {
 	var exists bool
 	err := s.pool.QueryRow(ctx,
@@ -441,11 +449,95 @@ func (s *PGStore) IsPlayerInActiveRoom(ctx context.Context, playerID uuid.UUID) 
 			WHERE rp.player_id = $1
 			AND r.status IN ('waiting', 'in_progress')
 			AND r.deleted_at IS NULL
+			AND NOT EXISTS (
+				SELECT 1 FROM session_withdrawals sw
+				WHERE sw.player_id = rp.player_id
+				  AND sw.withdrawn_at >= rp.joined_at
+				  AND sw.session_id = (
+				      SELECT gs.id FROM game_sessions gs
+				      WHERE gs.room_id = r.id AND gs.deleted_at IS NULL
+				      ORDER BY gs.started_at DESC LIMIT 1))
 		)`, playerID).Scan(&exists)
 	if err != nil {
 		return false, fmt.Errorf("IsPlayerInActiveRoom: %w", err)
 	}
 	return exists, nil
+}
+
+func (s *PGStore) RemoveWithdrawnSeats(ctx context.Context, roomID, sessionID uuid.UUID) ([]uuid.UUID, error) {
+	var ids []uuid.UUID
+	err := s.inTx(ctx, func(tx pgx.Tx) error {
+		if err := lockRoom(ctx, tx, roomID); err != nil {
+			return err
+		}
+		rows, err := tx.Query(ctx,
+			`DELETE FROM room_players rp
+			  USING session_withdrawals sw
+			  WHERE rp.room_id = $1 AND sw.session_id = $2 AND sw.player_id = rp.player_id
+			 RETURNING rp.player_id`,
+			roomID, sessionID,
+		)
+		if err != nil {
+			return err
+		}
+		if ids, err = pgx.CollectRows(rows, pgx.RowTo[uuid.UUID]); err != nil {
+			return err
+		}
+		return compactRoomSeats(ctx, tx, roomID)
+	})
+	if err != nil {
+		return nil, fmt.Errorf("RemoveWithdrawnSeats: %w", err)
+	}
+	return ids, nil
+}
+
+// inTx runs fn in the store's transaction, or in a new one it commits.
+func (s *PGStore) inTx(ctx context.Context, fn func(pgx.Tx) error) error {
+	if s.tx != nil {
+		return fn(s.tx)
+	}
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+	if err := fn(tx); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
+}
+
+// lockRoom takes the room row lock that joins (addPlayerToRoomNextSeat) also
+// take, so seats are not renumbered under a concurrent join.
+func lockRoom(ctx context.Context, tx pgx.Tx, roomID uuid.UUID) error {
+	if _, err := tx.Exec(ctx, `SELECT 1 FROM rooms WHERE id = $1 FOR UPDATE`, roomID); err != nil {
+		return fmt.Errorf("lock room: %w", err)
+	}
+	return nil
+}
+
+// compactRoomSeats renumbers the seats of roomID 0..n-1 in seat order. The
+// seats go through negative values first, because the (room_id, seat)
+// unique constraint is checked row by row within one UPDATE.
+func compactRoomSeats(ctx context.Context, tx pgx.Tx, roomID uuid.UUID) error {
+	if _, err := tx.Exec(ctx,
+		`UPDATE room_players rp
+		    SET seat = -1 - r.new_seat
+		   FROM (SELECT player_id,
+		                ROW_NUMBER() OVER (ORDER BY seat, joined_at, player_id) - 1 AS new_seat
+		           FROM room_players WHERE room_id = $1) r
+		  WHERE rp.room_id = $1 AND rp.player_id = r.player_id AND rp.seat <> r.new_seat`,
+		roomID,
+	); err != nil {
+		return fmt.Errorf("renumber seats: %w", err)
+	}
+	if _, err := tx.Exec(ctx,
+		`UPDATE room_players SET seat = -1 - seat WHERE room_id = $1 AND seat < 0`,
+		roomID,
+	); err != nil {
+		return fmt.Errorf("renumber seats: %w", err)
+	}
+	return nil
 }
 
 // ListPlayersInGame reports the live game of each of playerIDs. A room counts

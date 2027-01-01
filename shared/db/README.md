@@ -89,7 +89,7 @@ it from `PUBLIC` and checks the logins connect only after that grant.
 | `public.allowed_emails` | | S | SIUD | | | |
 | `public.oauth_identities` | | SIU | S | | | |
 | `public.rooms` | SIUD | | | | | |
-| `public.room_players` | SID | | | S | | |
+| `public.room_players` | SID U(seat) | | | S | | |
 | `public.room_settings` | SIU | | | | | |
 | `public.game_configs` | S | | | | | |
 | `public.room_invitations` | | | | | | |

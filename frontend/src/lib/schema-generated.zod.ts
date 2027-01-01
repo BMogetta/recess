@@ -336,7 +336,8 @@ export const roomPlayerSchema = z.object({
   "created_at": z.string().datetime({ offset: true }),
   "deleted_at": z.string().datetime({ offset: true }).optional(),
   "seat": z.number().int(),
-  "joined_at": z.string().datetime({ offset: true })
+  "joined_at": z.string().datetime({ offset: true }),
+  "withdrawn": z.boolean().optional()
 })
 export type RoomPlayer = z.infer<typeof roomPlayerSchema>
 

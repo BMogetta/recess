@@ -332,12 +332,16 @@ func (svc *Service) applyMove(ctx context.Context, sessionID, playerID uuid.UUID
 	// cancelled or armed. The leaver stays not ready, so if the others are
 	// waiting on nobody else, the ready timeout aborts the session.
 	beforeStart := false
+	// The humans seated at the table, for the check that a withdrawal left
+	// only bots. Seats do not change while a session runs.
+	var humans []uuid.UUID
 	if opts.withdraw {
 		roomPlayers, err := svc.store.ListRoomPlayers(ctx, session.RoomID)
 		if err != nil {
 			return MoveResult{}, fmt.Errorf("ApplyMove: list players: %w", err)
 		}
 		beforeStart = len(readyTimeoutOutcome(roomPlayers, session.ReadyPlayers).notReady) > 0
+		humans = svc.humanPlayers(ctx, roomPlayers)
 	}
 
 	game, err := svc.registry.Get(session.GameID)
@@ -376,6 +380,7 @@ func (svc *Service) applyMove(ctx context.Context, sessionID, playerID uuid.UUID
 			playerID:    playerID,
 			opts:        opts,
 			beforeStart: beforeStart,
+			humans:      humans,
 		})
 	}
 
@@ -435,7 +440,9 @@ func (svc *Service) applyMove(ctx context.Context, sessionID, playerID uuid.UUID
 	// and (if game over) session finish + game result. The room status is
 	// updated after commit, see below.
 	var outboxID uuid.UUID
+	ended, final := over, result
 	if err := svc.store.WithTx(ctx, func(tx store.Store) error {
+		ended, final = over, result
 		// First, and conditional on the turn this move was validated against:
 		// it takes the session row lock, so a move racing another move, a
 		// timeout, a surrender or a finish loses here with a clean error
@@ -461,10 +468,18 @@ func (svc *Service) applyMove(ctx context.Context, sessionID, playerID uuid.UUID
 			if err := tx.RecordWithdrawal(ctx, sessionID, playerID, moveNumber); err != nil {
 				return fmt.Errorf("record withdrawal: %w", err)
 			}
+			finish, err := svc.finishAfterWithdrawal(ctx, tx, session, humans, moveNumber, beforeStart, ended)
+			if err != nil {
+				return err
+			}
+			if finish.done {
+				ended, final, outboxID = true, finish.result, finish.outboxID
+				return nil
+			}
 		}
 
-		if over {
-			id, err := finishInTx(ctx, tx, session, &result, moveNumber, opts.withdraw)
+		if ended {
+			id, err := finishInTx(ctx, tx, session, &final, moveNumber, opts.withdraw)
 			if err != nil {
 				return err
 			}
@@ -483,6 +498,7 @@ func (svc *Service) applyMove(ctx context.Context, sessionID, playerID uuid.UUID
 		}
 		return MoveResult{}, fmt.Errorf("ApplyMove: %w", err)
 	}
+	over, result = ended, final
 
 	// Outside the transaction, as in Surrender and ForceClose: a failed
 	// statement aborts a Postgres transaction, and a stale room status must
@@ -503,6 +519,11 @@ func (svc *Service) applyMove(ctx context.Context, sessionID, playerID uuid.UUID
 
 	if svc.timer != nil && !opts.fromTurnTimer && !beforeStart {
 		svc.timer.Cancel(endedTurn)
+	}
+	// A withdrawal that ends the session during the ready check: the ready
+	// timeout has nothing left to decide.
+	if svc.timer != nil && over && beforeStart {
+		svc.timer.CancelReady(sessionID)
 	}
 
 	if svc.events != nil && opts.timedOutPlayer != nil {
@@ -599,6 +620,116 @@ func finishInTx(ctx context.Context, tx store.Store, session store.GameSession, 
 	finished := session
 	finished.MoveCount = moveNumber
 	return enqueueGameFinished(ctx, tx, finished, players, gameResult, resultParams.Players, withdrawn)
+}
+
+// humanPlayers returns the ids of the players who are not bots. A player
+// whose row cannot be read counts as human, so a failed lookup never ends a
+// session early.
+func (svc *Service) humanPlayers(ctx context.Context, players []store.RoomPlayer) []uuid.UUID {
+	humans := make([]uuid.UUID, 0, len(players))
+	for _, p := range players {
+		if !svc.isBot(ctx, p.PlayerID) {
+			humans = append(humans, p.PlayerID)
+		}
+	}
+	return humans
+}
+
+// onlyBotsLeft reports whether every human in humans has withdrawn from the
+// session, so only bots play on. It reads the withdrawals inside tx, after
+// the session row lock: two humans withdrawing at once are serialized
+// there, and the second one sees the first.
+func onlyBotsLeft(ctx context.Context, tx store.Store, sessionID uuid.UUID, humans []uuid.UUID) (bool, error) {
+	withdrawn, err := tx.ListWithdrawals(ctx, sessionID)
+	if err != nil {
+		return false, fmt.Errorf("list withdrawals: %w", err)
+	}
+	for _, h := range humans {
+		if !slices.Contains(withdrawn, h) {
+			return false, nil
+		}
+	}
+	return true, nil
+}
+
+// botsOnlyResult is the result of a session whose last human withdrew: the
+// game stops there, the bots still playing share the result as a draw, and
+// every withdrawn player keeps the forfeit (markForfeits).
+func botsOnlyResult() engine.Result {
+	return engine.Result{Status: engine.ResultDraw, EndedBy: string(store.EndedByForfeit)}
+}
+
+// withdrawalFinish is how finishAfterWithdrawal finished a session; done is
+// false when it left the session to the caller.
+type withdrawalFinish struct {
+	done     bool
+	result   engine.Result
+	outboxID uuid.UUID
+}
+
+// finishAfterWithdrawal decides, inside tx and after the withdrawal at
+// moveNumber was recorded, whether the withdrawal ends the session in a way
+// the game's own end (over, from IsOver) does not cover:
+//
+//   - before the ready check completed (beforeStart) the game never
+//     started: a withdrawal that ends the game or leaves only bots ends the
+//     session as the ready timeout would have (ended_by ready_timeout, never
+//     rated, a no-show for a ranked leaver in match-service), whatever
+//     IsOver says;
+//   - after it, a withdrawal that leaves only bots ends the game by forfeit
+//     (botsOnlyResult); an end by the game's own rule is the caller's.
+func (svc *Service) finishAfterWithdrawal(ctx context.Context, tx store.Store, session store.GameSession, humans []uuid.UUID, moveNumber int, beforeStart, over bool) (withdrawalFinish, error) {
+	if over && !beforeStart {
+		return withdrawalFinish{}, nil
+	}
+	botsOnly, err := onlyBotsLeft(ctx, tx, session.ID, humans)
+	if err != nil {
+		return withdrawalFinish{}, err
+	}
+	switch {
+	case beforeStart && (over || botsOnly):
+		res, id, err := svc.finishBeforeStartInTx(ctx, tx, session, moveNumber)
+		return withdrawalFinish{done: true, result: res, outboxID: id}, err
+	case botsOnly:
+		res := botsOnlyResult()
+		id, err := finishInTx(ctx, tx, session, &res, moveNumber, true)
+		return withdrawalFinish{done: true, result: res, outboxID: id}, err
+	}
+	return withdrawalFinish{}, nil
+}
+
+// finishBeforeStartInTx ends, inside tx, a session a withdrawal ended before
+// the ready check completed, scored like a ready timeout.
+func (svc *Service) finishBeforeStartInTx(ctx context.Context, tx store.Store, session store.GameSession, moveNumber int) (engine.Result, uuid.UUID, error) {
+	if err := tx.FinishSession(ctx, session.ID); err != nil {
+		return engine.Result{}, uuid.Nil, fmt.Errorf("finish session: %w", err)
+	}
+	players, err := tx.ListRoomPlayers(ctx, session.RoomID)
+	if err != nil {
+		return engine.Result{}, uuid.Nil, fmt.Errorf("list room players: %w", err)
+	}
+	fresh, err := tx.GetGameSession(ctx, session.ID)
+	if err != nil {
+		return engine.Result{}, uuid.Nil, fmt.Errorf("reload session: %w", err)
+	}
+	finished := session
+	finished.MoveCount = moveNumber
+	out, id, err := recordReadyTimeoutInTx(ctx, tx, svc.registry, finished, players, fresh.ReadyPlayers)
+	if err != nil {
+		return engine.Result{}, uuid.Nil, err
+	}
+	res := engine.Result{Status: engine.ResultWin, EndedBy: string(store.EndedByReadyTimeout), Team: out.team}
+	switch {
+	case out.team != nil:
+		res.Status = engine.ResultCooperative
+	case out.isDraw:
+		res.Status = engine.ResultDraw
+	}
+	if out.winnerID != nil {
+		w := engine.PlayerID(out.winnerID.String())
+		res.WinnerID = &w
+	}
+	return res, id, nil
 }
 
 // FilterState applies the game's StateFilter (if any) to produce a view of the
@@ -1198,20 +1329,55 @@ var ErrRematchNotAllowedRanked = errors.New("rematch not allowed in ranked match
 // the next session in the same mode — protects against silent ranked→casual
 // downgrades if the ranked guard is ever relaxed.
 func (svc *Service) VoteRematch(ctx context.Context, sessionID, playerID uuid.UUID) ([]store.RematchVote, int, uuid.UUID, bool, store.SessionMode, error) {
+	v, err := svc.CastRematchVote(ctx, sessionID, playerID)
+	return v.Votes, v.TotalPlayers, v.RoomID, v.Claimed, v.Mode, err
+}
+
+// RematchVote is the state of a session's rematch after one vote.
+type RematchVote struct {
+	Votes        []store.RematchVote
+	TotalPlayers int
+	RoomID       uuid.UUID
+	// Claimed is set for the vote that completed the set and won the claim:
+	// the room is waiting again and the caller starts the rematch.
+	Claimed bool
+	// Mode is the finished session's mode, for the next session.
+	Mode store.SessionMode
+	// NewOwnerID is set when the claim freed the seat of an owner who
+	// withdrew and handed the room to another player.
+	NewOwnerID *uuid.UUID
+}
+
+// CastRematchVote registers a rematch vote for playerID like VoteRematch,
+// and also reports the room's new owner when the claim changed it.
+func (svc *Service) CastRematchVote(ctx context.Context, sessionID, playerID uuid.UUID) (RematchVote, error) {
 	session, err := svc.store.GetGameSession(ctx, sessionID)
 	if err != nil {
-		return nil, 0, uuid.Nil, false, "", ErrSessionNotFound
+		return RematchVote{}, ErrSessionNotFound
 	}
+	refused := RematchVote{Mode: session.Mode}
 	if session.FinishedAt == nil {
-		return nil, 0, uuid.Nil, false, session.Mode, ErrNotFinished
+		return refused, ErrNotFinished
 	}
 	if session.Mode == store.SessionModeRanked {
-		return nil, 0, uuid.Nil, false, session.Mode, ErrRematchNotAllowedRanked
+		return refused, ErrRematchNotAllowedRanked
 	}
 
-	players, err := svc.store.ListRoomPlayers(ctx, session.RoomID)
+	seated, err := svc.store.ListRoomPlayers(ctx, session.RoomID)
 	if err != nil {
-		return nil, 0, uuid.Nil, false, session.Mode, fmt.Errorf("VoteRematch: list players: %w", err)
+		return refused, fmt.Errorf("VoteRematch: list players: %w", err)
+	}
+	// A player who withdrew from this session left the table: they take no
+	// part in the rematch, and the claim below frees their seat.
+	withdrawn, err := svc.store.ListWithdrawals(ctx, sessionID)
+	if err != nil {
+		return refused, fmt.Errorf("VoteRematch: list withdrawals: %w", err)
+	}
+	players := make([]store.RoomPlayer, 0, len(seated))
+	for _, p := range seated {
+		if !slices.Contains(withdrawn, p.PlayerID) {
+			players = append(players, p)
+		}
 	}
 
 	callerFound := false
@@ -1222,14 +1388,14 @@ func (svc *Service) VoteRematch(ctx context.Context, sessionID, playerID uuid.UU
 		}
 	}
 	if !callerFound {
-		return nil, 0, uuid.Nil, false, session.Mode, ErrNotParticipant
+		return refused, ErrNotParticipant
 	}
 	if err := svc.rematchOpen(ctx, session); err != nil {
-		return nil, 0, uuid.Nil, false, session.Mode, err
+		return refused, err
 	}
 
 	if err := svc.store.UpsertRematchVote(ctx, sessionID, playerID); err != nil {
-		return nil, 0, uuid.Nil, false, session.Mode, fmt.Errorf("VoteRematch: upsert vote: %w", err)
+		return refused, fmt.Errorf("VoteRematch: upsert vote: %w", err)
 	}
 
 	for _, p := range players {
@@ -1246,12 +1412,13 @@ func (svc *Service) VoteRematch(ctx context.Context, sessionID, playerID uuid.UU
 
 	votes, err := svc.store.ListRematchVotes(ctx, sessionID)
 	if err != nil {
-		return nil, 0, uuid.Nil, false, session.Mode, fmt.Errorf("VoteRematch: list votes: %w", err)
+		return refused, fmt.Errorf("VoteRematch: list votes: %w", err)
 	}
 	votes = seatedVotes(votes, players)
+	out := RematchVote{Votes: votes, TotalPlayers: len(players), RoomID: session.RoomID, Mode: session.Mode}
 
 	if len(votes) < len(players) {
-		return votes, len(players), session.RoomID, false, session.Mode, nil
+		return out, nil
 	}
 
 	// Two votes that land together can both count every vote. Deleting them
@@ -1259,21 +1426,72 @@ func (svc *Service) VoteRematch(ctx context.Context, sessionID, playerID uuid.UU
 	// starts the rematch; the other answers like a normal vote.
 	removed, err := svc.store.DeleteRematchVotes(ctx, sessionID)
 	if err != nil {
-		return nil, 0, uuid.Nil, false, session.Mode, fmt.Errorf("VoteRematch: delete votes: %w", err)
+		return refused, fmt.Errorf("VoteRematch: delete votes: %w", err)
 	}
 	if removed == 0 {
-		return votes, len(players), session.RoomID, false, session.Mode, nil
+		return out, nil
 	}
 
 	if svc.timer != nil {
 		svc.timer.Cancel(session)
 	}
 
-	if err := svc.store.UpdateRoomStatus(ctx, session.RoomID, store.RoomStatusWaiting); err != nil {
-		return nil, 0, uuid.Nil, false, session.Mode, fmt.Errorf("VoteRematch: reset room status: %w", err)
+	newOwner, err := svc.reopenForRematch(ctx, session, players, len(withdrawn) > 0)
+	if err != nil {
+		return refused, fmt.Errorf("VoteRematch: %w", err)
 	}
+	out.Claimed = true
+	out.NewOwnerID = newOwner
+	return out, nil
+}
 
-	return votes, len(players), session.RoomID, true, session.Mode, nil
+// reopenForRematch puts the room of a finished session back to waiting for
+// its rematch. When players withdrew from the session, their seats are
+// freed first, in the same transaction, so the room never waits with a
+// player who left it (and may sit in another room by now); if the owner was
+// one of them, the first remaining human by seat becomes the owner, and is
+// returned. remaining are the players still seated who did not withdraw.
+func (svc *Service) reopenForRematch(ctx context.Context, session store.GameSession, remaining []store.RoomPlayer, anyWithdrawn bool) (*uuid.UUID, error) {
+	if !anyWithdrawn {
+		if err := svc.store.UpdateRoomStatus(ctx, session.RoomID, store.RoomStatusWaiting); err != nil {
+			return nil, fmt.Errorf("reset room status: %w", err)
+		}
+		return nil, nil
+	}
+	room, err := svc.store.GetRoom(ctx, session.RoomID)
+	if err != nil {
+		return nil, fmt.Errorf("get room: %w", err)
+	}
+	var heir *uuid.UUID
+	for _, p := range remaining {
+		if !svc.isBot(ctx, p.PlayerID) {
+			id := p.PlayerID
+			heir = &id
+			break
+		}
+	}
+	var newOwner *uuid.UUID
+	err = svc.store.WithTx(ctx, func(tx store.Store) error {
+		newOwner = nil
+		freed, err := tx.RemoveWithdrawnSeats(ctx, session.RoomID, session.ID)
+		if err != nil {
+			return err
+		}
+		if slices.Contains(freed, room.OwnerID) && heir != nil {
+			if err := tx.UpdateRoomOwner(ctx, session.RoomID, *heir); err != nil {
+				return err
+			}
+			newOwner = heir
+		}
+		if err := tx.UpdateRoomStatus(ctx, session.RoomID, store.RoomStatusWaiting); err != nil {
+			return fmt.Errorf("reset room status: %w", err)
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return newOwner, nil
 }
 
 // seatedVotes keeps the votes of players still seated in the room. The claim

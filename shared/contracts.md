@@ -582,7 +582,18 @@ competitive game of three or more players (`engine.Withdrawer`) a surrender
 does not end the session: the player leaves, the others play on and the
 game ends by its own rule, so a session that ends with a normal `win` can
 still list surrendered players. `ended_by` is `forfeit` only when the
-surrenders left a single player. In a
+surrenders left a single player, or left only bots: a session whose last
+human withdraws ends at once with no winner and `is_draw` true, the bots
+still in it `draw` (rank 1) and every withdrawn player `forfeit` below them
+(ranked too: rating-service rates the bots as a draw among themselves). If
+the last human withdraws during the ready check, or a withdrawal during the
+ready check ends the game by its own rule, the game never started: the
+session ends as a ready timeout instead (`ended_by` `ready_timeout`,
+aborted, no ranks, the ready players still in it `win`, the withdrawn
+players `forfeit` and never `winner_id`, ready or not), and match-service
+counts a `forfeit` in a ranked `ready_timeout` session as a no-show, like
+`loss` and `draw`.
+In a
 two-player game the surrender ends the session (`ended_by` `forfeit`), and
 a cooperative game keeps its team defeat. `rank` is each player's final
 placement, 1 for the best, ties sharing a rank: winners and draws first,

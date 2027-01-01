@@ -41,7 +41,33 @@ func TestSessionFinished_ReadyTimeoutRecordsNoShows(t *testing.T) {
 	}
 }
 
-// Only loss and draw mark a no-show: a cooperative outcome never does.
+// A ranked player who surrendered during the ready check (outcome forfeit in
+// a ready_timeout session, for example the only human at a table of bots)
+// did not play: a no-show, and nobody's count is reset.
+func TestSessionFinished_ReadyTimeoutForfeitIsNoShow(t *testing.T) {
+	clr := &recordingClearer{}
+	c := &SessionFinishedConsumer{clearer: clr, log: slog.Default()}
+	leaver, bot := uuid.New(), uuid.New()
+	payload, _ := json.Marshal(sharedevents.GameSessionFinished{
+		SessionID: uuid.NewString(), Mode: "ranked", EndedBy: sharedevents.EndedByReadyTimeout,
+		Players: []sharedevents.SessionPlayer{
+			{PlayerID: leaver.String(), Outcome: sharedevents.OutcomeForfeit},
+			{PlayerID: bot.String(), Outcome: sharedevents.OutcomeWin},
+		},
+		SurrenderedPlayerIDs: []string{leaver.String()},
+	})
+	if err := c.handle(context.Background(), payload); err != nil {
+		t.Fatalf("handle: %v", err)
+	}
+	if len(clr.noShows) != 1 || clr.noShows[0] != leaver {
+		t.Errorf("no-shows = %v, want only %s", clr.noShows, leaver)
+	}
+	if len(clr.resets) != 0 {
+		t.Errorf("no-show counts reset: %v", clr.resets)
+	}
+}
+
+// Only loss, draw and forfeit mark a no-show: a cooperative outcome never does.
 func TestSessionFinished_ReadyTimeoutCooperativeIsNoNoShow(t *testing.T) {
 	clr := &recordingClearer{}
 	c := &SessionFinishedConsumer{clearer: clr, log: slog.Default()}

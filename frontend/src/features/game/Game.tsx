@@ -204,6 +204,9 @@ export function Game({ sessionId }: { sessionId: string }) {
       setShowSurrenderModal(false)
       if (blocker.status === 'blocked') blocker.reset()
       leaveRoom()
+      // The lobby must not offer this game back: a cached active session
+      // would show its resume banner and keep Create disabled.
+      qc.invalidateQueries({ queryKey: ['active-sessions', player.id] })
       // The game_over WS event can arrive after this response, so the
       // active-game blocker would still intercept our own navigation and
       // reopen the surrender modal.

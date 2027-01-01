@@ -31,6 +31,7 @@ import {
 } from './components/RoomToolbar'
 import { SettingsSummary } from './components/SettingsSummary'
 import styles from './Room.module.css'
+import { isSeated } from './seated'
 import { localizeSetting } from './settingText'
 import { useCompactLayout } from './useCompactLayout'
 
@@ -187,7 +188,7 @@ export function Room({ roomId }: { roomId: string }) {
   useEffect(() => {
     if (!view) return
     setOwnerId(view.room.owner_id)
-    const spectator = !view.players.some(p => p.id === player.id)
+    const spectator = !isSeated(view, player.id)
     setIsSpectator(spectator)
 
     // If the room already has an active game, navigate directly.
@@ -390,7 +391,7 @@ export function Room({ roomId }: { roomId: string }) {
   // Bots keep their technical username as identity; the list and chat show
   // "Bot Hard #2" instead.
   const displayPlayers = withBotDisplayNames(view.players, t)
-  const isParticipant = view.players.some(p => p.id === player.id)
+  const isParticipant = isSeated(view, player.id)
   const isSpectator = !isParticipant
   const isOwner = !isSpectator && ownerId === player.id
   // A solo room is created with one seat (max_players 1): nobody can join it,

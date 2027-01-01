@@ -755,6 +755,7 @@ worker can change at the same time:
 | Chat | `chat.spec.ts` | 5 | Room chat, DMs, message display |
 | Settings | `settings.spec.ts` | 7 | User preferences, room settings |
 | Game | `game.spec.ts` | 15 | Moves, turn timeout, surrender, rematch |
+| Withdraw | `withdraw.spec.ts` | 1 | Two humans and a bot play Root Access; the one who forfeits lands in the lobby and creates a room at once while the game goes on |
 | Spectator | `spectator.spec.ts` | 12 | Join as spectator, watch game, no interaction |
 | Presence | `presence.spec.ts` | 5 | Online/offline dots, disconnect detection |
 | Session History | `session-history.spec.ts` | 10 | Replay, event log, stats, navigation |

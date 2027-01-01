@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"time"
 
 	"github.com/google/uuid"
@@ -276,30 +277,10 @@ func (h *TimerHandlers) onReadyTimeout(ctx context.Context, sessionID uuid.UUID)
 		if err != nil {
 			return fmt.Errorf("reload session: %w", err)
 		}
-		out = readyTimeoutOutcome(players, fresh.ReadyPlayers)
-		if len(out.notReady) == 0 {
+		if len(readyTimeoutOutcome(players, fresh.ReadyPlayers).notReady) == 0 {
 			return errEveryoneReady
 		}
-		h.cooperativeReadyTimeout(session, players, &out)
-		gameResult, err := tx.CreateGameResult(ctx, store.CreateGameResultParams{
-			SessionID: sessionID,
-			GameID:    session.GameID,
-			WinnerID:  out.winnerID,
-			IsDraw:    out.isDraw,
-			EndedBy:   store.EndedByReadyTimeout,
-			Players:   out.players,
-			Team:      storeTeam(out.team),
-		})
-		if err != nil {
-			return fmt.Errorf("create game result: %w", err)
-		}
-		// Published in every mode, like the other finish paths. rating-service
-		// and user-service treat ended_by=ready_timeout as aborted: not rated.
-		withdrawn, err := tx.ListWithdrawals(ctx, sessionID)
-		if err != nil {
-			return fmt.Errorf("list withdrawals: %w", err)
-		}
-		outboxID, err = enqueueGameFinished(ctx, tx, session, players, gameResult, out.players, withdrawn)
+		out, outboxID, err = recordReadyTimeoutInTx(ctx, tx, h.reg, session, players, fresh.ReadyPlayers)
 		return err
 	}); err != nil {
 		if errors.Is(err, store.ErrSessionFinished) {
@@ -362,11 +343,11 @@ func (h *TimerHandlers) onReadyTimeout(ctx context.Context, sessionID uuid.UUID)
 // every player gets the cooperative outcome and the team result is the
 // game's abandoned result (SoloAbandonedResult in solo). Competitive tables
 // are left as is.
-func (h *TimerHandlers) cooperativeReadyTimeout(session store.GameSession, players []store.RoomPlayer, out *readyOutcome) {
-	if h.reg == nil {
+func cooperativeReadyTimeout(reg engine.Registry, session store.GameSession, players []store.RoomPlayer, out *readyOutcome) {
+	if reg == nil {
 		return
 	}
-	game, err := h.reg.Get(session.GameID)
+	game, err := reg.Get(session.GameID)
 	if err != nil {
 		return
 	}
@@ -391,6 +372,54 @@ func (h *TimerHandlers) cooperativeReadyTimeout(session store.GameSession, playe
 	for i, p := range players {
 		out.players[i] = store.GameResultPlayer{PlayerID: p.PlayerID, Seat: p.Seat, Outcome: store.OutcomeCooperative}
 	}
+}
+
+// recordReadyTimeoutInTx scores the ready timeout of a session tx already
+// finished, stores its result and enqueues game.session.finished for it. It
+// serves the ready timer and a withdrawal that ends a session before the
+// ready check completed, so both score it the same way:
+//
+//   - a player who withdrew is out of the game whether or not they readied
+//     up: never a winner, and forfeit in the stored result as in the event;
+//   - the players still in it who readied up win, the others lose, and
+//     nobody ready left is a draw;
+//   - a session against the game (cooperative or solo) gets the game's
+//     abandoned team result instead (cooperativeReadyTimeout).
+func recordReadyTimeoutInTx(ctx context.Context, tx store.Store, reg engine.Registry, session store.GameSession, players []store.RoomPlayer, readyPlayers []string) (readyOutcome, uuid.UUID, error) {
+	withdrawn, err := tx.ListWithdrawals(ctx, session.ID)
+	if err != nil {
+		return readyOutcome{}, uuid.Nil, fmt.Errorf("list withdrawals: %w", err)
+	}
+	stillIn := make([]string, 0, len(readyPlayers))
+	for _, id := range readyPlayers {
+		if pid, err := uuid.Parse(id); err != nil || !slices.Contains(withdrawn, pid) {
+			stillIn = append(stillIn, id)
+		}
+	}
+	out := readyTimeoutOutcome(players, stillIn)
+	cooperativeReadyTimeout(reg, session, players, &out)
+	if out.team == nil {
+		markForfeits(out.players, withdrawn)
+	}
+	gameResult, err := tx.CreateGameResult(ctx, store.CreateGameResultParams{
+		SessionID: session.ID,
+		GameID:    session.GameID,
+		WinnerID:  out.winnerID,
+		IsDraw:    out.isDraw,
+		EndedBy:   store.EndedByReadyTimeout,
+		Players:   out.players,
+		Team:      storeTeam(out.team),
+	})
+	if err != nil {
+		return readyOutcome{}, uuid.Nil, fmt.Errorf("create game result: %w", err)
+	}
+	// Published in every mode, like the other finish paths. rating-service
+	// and user-service treat ended_by=ready_timeout as aborted: not rated.
+	id, err := enqueueGameFinished(ctx, tx, session, players, gameResult, out.players, withdrawn)
+	if err != nil {
+		return readyOutcome{}, uuid.Nil, err
+	}
+	return out, id, nil
 }
 
 // errEveryoneReady rolls back a ready timeout whose session got its last
