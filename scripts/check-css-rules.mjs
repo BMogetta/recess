@@ -37,6 +37,9 @@ const CURSOR_TOKENS = new Set([
   'not-allowed',
   'wait',
   'progress',
+  'ew-resize',
+  'ns-resize',
+  'nwse-resize',
 ])
 const root = process.argv[2] ?? join(import.meta.dirname, '..', 'frontend', 'src')
 

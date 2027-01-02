@@ -1,0 +1,43 @@
+/* Resize grips of a floating window: thin strips on the right and bottom
+   edges and a square on the corner, straddling the border so they are easy
+   to catch without covering the window's content. */
+
+.grip {
+  --grip: var(--space-2);
+
+  position: absolute;
+  touch-action: none;
+  user-select: none;
+}
+
+.grip[data-edge="e"] {
+  top: 0;
+  right: calc(var(--grip) / -2);
+  bottom: var(--grip);
+  width: var(--grip);
+  cursor: var(--cursor-ew-resize);
+}
+
+.grip[data-edge="s"] {
+  left: 0;
+  right: var(--grip);
+  bottom: calc(var(--grip) / -2);
+  height: var(--grip);
+  cursor: var(--cursor-ns-resize);
+}
+
+.grip[data-edge="se"] {
+  right: calc(var(--grip) / -2);
+  bottom: calc(var(--grip) / -2);
+  width: calc(var(--grip) * 2);
+  height: calc(var(--grip) * 2);
+  cursor: var(--cursor-nwse-resize);
+}
+
+/* Touch: a bigger corner to catch with a finger. */
+@media (pointer: coarse) {
+  .grip[data-edge="se"] {
+    width: calc(var(--grip) * 4);
+    height: calc(var(--grip) * 4);
+  }
+}
