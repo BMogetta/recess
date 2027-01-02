@@ -3,8 +3,9 @@ import { waitForSettled } from './settle'
 
 // Every game screen must fit the viewport: no page scroll at common desktop
 // sizes, and the board and the own hand on screen at tablet and phone widths
-// too. Runs against the dev games preview with frame=app, which reproduces
-// the real app header above the game.
+// too. Runs against the dev games preview, which renders a stand-in of the
+// real app header above the game and keeps its own controls out of the
+// layout.
 
 const GAMES: Record<string, string[]> = {
   borderwatch: [
@@ -87,7 +88,7 @@ async function open(
   settle = true,
 ) {
   await page.goto(
-    `/dev/games?game=${game}&scenario=${scenario}&theme=${theme}&lang=${lang}&frame=app`,
+    `/dev/games?game=${game}&scenario=${scenario}&theme=${theme}&lang=${lang}`,
   )
   await page.getByTestId('gv-board').waitFor()
   // Let fonts and the card kit's layout settle.

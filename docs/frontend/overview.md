@@ -76,6 +76,19 @@ validate against `games-preview/options.ts` and `page-preview/options.ts`,
 which hold the option lists and import no components, so the previews load
 only when their route does.
 
+The dev preview pages (`/dev/games` renders every game, kit and gallery from
+fixtures, `/dev/preview` renders the app's pages against a mock backend;
+development builds only) take nothing from the page's layout: every control
+(game or page, scenario, theme, language, reset, and on a game the Reject
+next move and Opponents react tools) lives in `PreviewControls`
+(`src/features/devtools/`), a floating button at `--z-devtools` (above
+modals and toasts) that opens a small panel. The button is dragged with the
+pointer or moved with the arrow keys, stays inside the viewport, and keeps
+its position and whether the panel is open in localStorage. A game renders
+below a stand-in of the app header with the same box, so it gets the height
+it has in a real session. The URL holds the selection (`game`, `scenario`,
+`theme`, `lang`; `page`, `room`, `lobby` on `/dev/preview`).
+
 ## Stores
 
 State is split across five domain-focused Zustand stores under `src/stores/`:
@@ -188,8 +201,8 @@ page announces each reaction in a polite live region instead ("Alice: Good
 game"). Reactions from players the viewer muted or blocked (the same
 user-service lists chat uses) are dropped, and other players' reactions wait
 until both lists have loaded (a failed list is refetched every 15 s). Spectators see reactions but have no picker.
-Reactions have no sound. The `/dev/games` stage has an "Opponents react"
-tool to preview the bubbles.
+Reactions have no sound. The `/dev/games` preview controls have an
+"Opponents react" tool to preview the bubbles.
 
 ### Table notepad
 

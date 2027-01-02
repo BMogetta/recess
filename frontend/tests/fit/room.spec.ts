@@ -10,9 +10,9 @@ import { waitForSettled } from './settle'
 // text, in English and Spanish, down to 320px. Runs against the dev page
 // preview, which renders the room from fixtures.
 
-// The preview's own toolbar takes about 160px above the page, so the tall
-// sizes stand for a real window where the seats fill the space down to the
-// bottom edge.
+// The preview's controls float out of the layout, so the room gets the same
+// space as in the real app; the tall sizes are windows where the seats do
+// not fill the space down to the bottom edge.
 const SIZES = [
   [1280, 1000],
   [1280, 800],

@@ -101,23 +101,47 @@ export function parseRect(value: unknown): Rect | null {
   return { x: x as number, y: y as number, width: width as number, height: height as number }
 }
 
-/** Where a panel opens from a small floating anchor (a button). */
+/** Where a panel opens from a small floating anchor (a button), in viewport pixels. */
 export interface PanelPlacement {
-  /** The panel grows to the left of the anchor (its right edge on the anchor's). */
-  alignEnd: boolean
-  /** The panel opens above the anchor. */
-  above: boolean
-  /** The height the panel may take on that side without leaving the viewport. */
+  /** Left edge of the panel. */
+  x: number
+  width: number
+  /** Top edge when the panel opens below the anchor. */
+  top?: number
+  /** Distance from the viewport's bottom edge when it opens above. */
+  bottom?: number
+  /** The height the panel may take on its side without leaving the viewport. */
   maxHeight: number
 }
 
 /**
- * The side a panel opens on: toward the larger half of the viewport, so it
- * has the most room wherever the anchor was dragged.
+ * Places a panel beside its anchor: toward the larger half of the viewport
+ * on each axis, so it has the most room wherever the anchor was dragged,
+ * aligned with the anchor's near edge and kept `gap` pixels inside the
+ * viewport.
  */
-export function placePanel(anchor: Rect, viewport: Size, gap: number): PanelPlacement {
+export function placePanel(
+  anchor: Rect,
+  viewport: Size,
+  gap: number,
+  maxWidth: number,
+): PanelPlacement {
+  const width = Math.max(0, Math.min(maxWidth, viewport.width - 2 * gap))
   const alignEnd = anchor.x + anchor.width / 2 > viewport.width / 2
+  const x = clamp(
+    alignEnd ? anchor.x + anchor.width - width : anchor.x,
+    gap,
+    viewport.width - gap - width,
+  )
   const above = anchor.y + anchor.height / 2 > viewport.height / 2
-  const room = above ? anchor.y - gap : viewport.height - (anchor.y + anchor.height) - gap
-  return { alignEnd, above, maxHeight: Math.max(0, room - gap) }
+  if (above) {
+    return {
+      x,
+      width,
+      bottom: viewport.height - anchor.y + gap,
+      maxHeight: Math.max(0, anchor.y - 2 * gap),
+    }
+  }
+  const top = anchor.y + anchor.height + gap
+  return { x, width, top, maxHeight: Math.max(0, viewport.height - top - gap) }
 }

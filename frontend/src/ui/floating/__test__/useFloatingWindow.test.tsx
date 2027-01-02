@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { FloatingResizeHandles } from '../FloatingResizeHandles'
 import { useFloatingWindow } from '../useFloatingWindow'
-import { pointer } from './pointer'
+import { pointer } from '@/test/pointer'
 
 const KEY = 'test:window'
 const MIN = { width: 100, height: 80 }

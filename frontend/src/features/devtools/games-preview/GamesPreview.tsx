@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { GameOverPanel } from '@/features/game/components/GameOverPanel'
 import { GameTopBar } from '@/features/game/components/GameTopBar'
-import { NotepadButton } from '@/features/game/components/NotepadButton'
 import gameStyles from '@/features/game/Game.module.css'
 import { ReplayView } from '@/features/game/Replay'
 import { teamSummary } from '@/features/game/team-result'
@@ -19,7 +18,6 @@ import type {
 } from '@/games/registry'
 import { GAME_CARD_GALLERIES, GAME_RENDERERS } from '@/games/registry'
 import type { QuickReactionKind } from '@/lib/schema-generated.zod'
-import { NotepadRow, useTableNotepad } from '@/ui/notepad'
 import {
   QUICK_REACTIONS,
   ReactionPicker,
@@ -27,6 +25,7 @@ import {
   type ShownReaction,
 } from '@/ui/reactions'
 import { testId } from '@/utils/testId'
+import { PreviewControlRow, PreviewControls } from '../PreviewControls'
 import { applyBorderwatchMove, borderwatchOpponentMove } from './borderwatchFixtures'
 import { applyBureaucracyMove } from './bureaucracyFixtures'
 import { applyCentralYardMove, centralYardOpponentMove } from './centralYardFixtures'
@@ -50,6 +49,7 @@ import styles from './GamesPreview.module.css'
 import { KitPlayground } from './KitPlayground'
 import {
   type GamesPreviewSelection,
+  PREVIEW_LANGS,
   PREVIEW_THEMES,
   PREVIEW_VIEWS,
   type PreviewLang,
@@ -63,11 +63,9 @@ import { SoloPreview } from './SoloPreview'
 
 export {
   type GamesPreviewSelection,
-  PREVIEW_FRAMES,
   PREVIEW_LANGS,
   PREVIEW_THEMES,
   PREVIEW_VIEWS,
-  type PreviewFrame,
   type PreviewLang,
   type PreviewTheme,
   type PreviewView,
@@ -118,71 +116,96 @@ export function usePreviewTheme(theme: PreviewTheme) {
 /**
  * Dev-only preview of every game renderer with static fixture states and a
  * tiny local reducer, so card motion and layout can be checked in every theme
- * without a backend.
+ * without a backend. A game renders below a stand-in of the app header,
+ * exactly as on the real game page; every control floats in
+ * `PreviewControls`, out of the layout.
  */
-export function GamesPreview({ game, scenario, theme, frame = 'preview', lang, onChange }: Props) {
+export function GamesPreview({ game, scenario, theme, lang, onChange }: Props) {
   usePreviewTheme(theme)
   usePreviewLang(lang)
   const [resetKey, setResetKey] = useState(0)
-
-  if (frame === 'app' && isGameView(game)) {
-    return (
-      <div className={styles.root} {...testId('games-preview')}>
-        <AppHeaderStandIn />
-        <GameStage
-          key={`${game}-${scenario}-${resetKey}`}
-          game={game}
-          scenario={scenario}
-          bare={true}
-        />
-      </div>
-    )
-  }
+  const [rejectNext, setRejectNext] = useState(false)
+  const [reactSignal, setReactSignal] = useState(0)
 
   return (
     <div className={styles.root} {...testId('games-preview')}>
-      <header className={styles.header}>
-        <span className={styles.headerLabel}>Recess</span>
-        <h1 className={styles.headerTitle}>Games preview</h1>
-        <span className={styles.headerNote}>dev only</span>
-        <Segmented
-          label='Theme'
-          options={PREVIEW_THEMES}
-          value={theme}
-          getLabel={t => THEME_LABELS[t]}
-          onSelect={t => onChange({ theme: t })}
-          idPrefix='preview-theme'
-        />
-      </header>
-
-      <div className={styles.toolbar}>
-        <Segmented
-          label='Game'
-          options={PREVIEW_VIEWS}
-          value={game}
-          getLabel={g => VIEW_LABELS[g]}
-          onSelect={g => onChange({ game: g })}
-          idPrefix='preview-game'
-        />
-        {isGameView(game) && (
+      <PreviewControls>
+        <PreviewControlRow label='Game'>
           <Segmented
-            label='Scenario'
-            options={GAME_SCENARIOS[game]}
-            value={scenario}
-            getLabel={s => SCENARIO_LABELS[s]}
-            onSelect={s => onChange({ scenario: s })}
-            idPrefix='preview-scenario'
+            label='Game'
+            options={PREVIEW_VIEWS}
+            value={game}
+            getLabel={g => VIEW_LABELS[g]}
+            onSelect={g => onChange({ game: g })}
+            idPrefix='preview-game'
           />
+        </PreviewControlRow>
+        {isGameView(game) && (
+          <PreviewControlRow label='Scenario'>
+            <Segmented
+              label='Scenario'
+              options={GAME_SCENARIOS[game]}
+              value={scenario}
+              getLabel={s => SCENARIO_LABELS[s]}
+              onSelect={s => onChange({ scenario: s })}
+              idPrefix='preview-scenario'
+            />
+          </PreviewControlRow>
         )}
-        <button
-          type='button'
-          className='btn btn-ghost btn-sm'
-          onClick={() => setResetKey(k => k + 1)}
-          {...testId('preview-reset')}
-        >
-          Reset
-        </button>
-      </div>
+        <PreviewControlRow label='Theme'>
+          <Segmented
+            label='Theme'
+            options={PREVIEW_THEMES}
+            value={theme}
+            getLabel={t => THEME_LABELS[t]}
+            onSelect={t => onChange({ theme: t })}
+            idPrefix='preview-theme'
+          />
+        </PreviewControlRow>
+        <PreviewControlRow label='Language'>
+          <Segmented
+            label='Language'
+            options={PREVIEW_LANGS}
+            value={lang ?? 'en'}
+            getLabel={l => l.toUpperCase()}
+            onSelect={l => onChange({ lang: l })}
+            idPrefix='preview-lang'
+          />
+        </PreviewControlRow>
+        <PreviewControlRow label='Tools'>
+          <div className={styles.tools}>
+            <button
+              type='button'
+              className='btn btn-ghost btn-sm'
+              onClick={() => setResetKey(k => k + 1)}
+              {...testId('preview-reset')}
+            >
+              Reset
+            </button>
+            {isGameView(game) && (
+              <>
+                <button
+                  type='button'
+                  className='btn btn-ghost btn-sm'
+                  aria-pressed={rejectNext}
+                  onClick={() => setRejectNext(r => !r)}
+                  {...testId('preview-reject-next')}
+                >
+                  {rejectNext ? 'Next move will be rejected' : 'Reject next move'}
+                </button>
+                <button
+                  type='button'
+                  className='btn btn-ghost btn-sm'
+                  onClick={() => setReactSignal(n => n + 1)}
+                  {...testId('preview-reactions')}
+                >
+                  Opponents react
+                </button>
+              </>
+            )}
+          </div>
+        </PreviewControlRow>
+      </PreviewControls>
 
       {game === 'kit' && <KitPlayground key={resetKey} />}
       {game === 'dice' && <DicePreview key={resetKey} />}
@@ -191,7 +214,17 @@ export function GamesPreview({ game, scenario, theme, frame = 'preview', lang, o
       {game === 'replay' && <ReplayPreview key={resetKey} />}
       {game === 'solo' && <SoloPreview key={resetKey} />}
       {isGameView(game) && (
-        <GameStage key={`${game}-${scenario}-${resetKey}`} game={game} scenario={scenario} />
+        <>
+          <AppHeaderStandIn />
+          <GameStage
+            key={`${game}-${scenario}-${resetKey}`}
+            game={game}
+            scenario={scenario}
+            rejectNext={rejectNext}
+            onRejected={() => setRejectNext(false)}
+            reactSignal={reactSignal}
+          />
+        </>
       )}
     </div>
   )
@@ -323,12 +356,17 @@ const OPPONENT_POOL = ['ping', 'sniffer', 'firewall', 'backdoor', 'buffer_overfl
 function GameStage({
   game,
   scenario,
-  bare = false,
+  rejectNext,
+  onRejected,
+  reactSignal,
 }: {
   game: PreviewGame
   scenario: PreviewScenario
-  /** Hides the preview-only tools so the stage matches the real game page. */
-  bare?: boolean
+  /** The next local move is refused, as the server would. */
+  rejectNext: boolean
+  onRejected: () => void
+  /** Bumped by the Opponents react tool: each opponent shows a reaction. */
+  reactSignal: number
 }) {
   const { t } = useTranslation()
   const [fixture, setFixture] = useState<PreviewFixture<unknown>>(() => getFixture(game, scenario))
@@ -337,18 +375,34 @@ function GameStage({
   const [lastMoveAt] = useState(() => new Date().toISOString())
   // Static until the first local move, so screenshots of a fixture are stable.
   const [live, setLive] = useState(false)
-  const [rejectNext, setRejectNext] = useState(false)
   const timers = useRef<number[]>([])
   // Quick reactions stay until the next one, so screenshots are stable.
   const [reactions, setReactions] = useState<ReadonlyMap<string, ShownReaction>>(() => new Map())
   const reactionSeq = useRef(0)
-  const notepad = useTableNotepad({ sessionId: `preview:${game}:${scenario}`, ended: false })
 
   function react(playerId: string, kind: QuickReactionKind) {
     reactionSeq.current += 1
     const id = `preview-${reactionSeq.current}`
     setReactions(prev => new Map(prev).set(playerId, { id, kind }))
   }
+
+  // The Opponents react tool: every opponent reacts at once.
+  const players = fixture.players
+  const localPlayerId = fixture.localPlayerId
+  useEffect(() => {
+    if (reactSignal === 0) return
+    setReactions(prev => {
+      const next = new Map(prev)
+      players
+        .filter(p => p.id !== localPlayerId)
+        .forEach((p, i) => {
+          reactionSeq.current += 1
+          const kind = QUICK_REACTIONS[(i + 1) % QUICK_REACTIONS.length].kind
+          next.set(p.id, { id: `preview-${reactionSeq.current}`, kind })
+        })
+      return next
+    })
+  }, [reactSignal, players, localPlayerId])
 
   useEffect(() => {
     const pending = timers.current
@@ -430,7 +484,7 @@ function GameStage({
   function handleMove(payload: Record<string, unknown>): Promise<boolean> {
     if (rejectNext) {
       // Simulates the server refusing the move: nothing changes.
-      setRejectNext(false)
+      onRejected()
       return Promise.resolve(false)
     }
     applyMove(payload)
@@ -542,33 +596,6 @@ function GameStage({
       {...testId('preview-stage')}
     >
       <div className={gameStyles.panel}>
-        {!bare && (
-          <div className={styles.stageTools}>
-            <button
-              type='button'
-              className='btn btn-ghost btn-sm'
-              aria-pressed={rejectNext}
-              onClick={() => setRejectNext(r => !r)}
-              {...testId('preview-reject-next')}
-            >
-              {rejectNext ? 'Next move will be rejected' : 'Reject next move'}
-            </button>
-            <button
-              type='button'
-              className='btn btn-ghost btn-sm'
-              onClick={() =>
-                fixture.players
-                  .filter(p => p.id !== fixture.localPlayerId)
-                  .forEach((p, i) => {
-                    react(p.id, QUICK_REACTIONS[(i + 1) % QUICK_REACTIONS.length].kind)
-                  })
-              }
-              {...testId('preview-reactions')}
-            >
-              Opponents react
-            </button>
-          </div>
-        )}
         <GameTopBar
           gameId={game}
           moveCount={moveCount}
@@ -589,30 +616,27 @@ function GameStage({
               />
             )
           }
-          notepad={<NotepadButton notepad={notepad} />}
           onLobby={() => {}}
           onPause={() => {}}
         />
-        <NotepadRow notepad={notepad}>
-          <div className={gameStyles.boardWrapper}>
-            {Renderer && (
-              <GameTopBarSlotContext.Provider value={topBarSlot}>
-                <SeatReactionsProvider value={reactions}>
-                  <Renderer
-                    gameId={game}
-                    gameData={{ current_player_id: fixture.currentPlayerId, data: fixture.state }}
-                    localPlayerId={fixture.localPlayerId}
-                    onMove={handleMove}
-                    disabled={fixture.disabled}
-                    isOver={fixture.isOver}
-                    players={fixture.players}
-                    phase={fixture.phase}
-                  />
-                </SeatReactionsProvider>
-              </GameTopBarSlotContext.Provider>
-            )}
-          </div>
-        </NotepadRow>
+        <div className={gameStyles.boardWrapper}>
+          {Renderer && (
+            <GameTopBarSlotContext.Provider value={topBarSlot}>
+              <SeatReactionsProvider value={reactions}>
+                <Renderer
+                  gameId={game}
+                  gameData={{ current_player_id: fixture.currentPlayerId, data: fixture.state }}
+                  localPlayerId={fixture.localPlayerId}
+                  onMove={handleMove}
+                  disabled={fixture.disabled}
+                  isOver={fixture.isOver}
+                  players={fixture.players}
+                  phase={fixture.phase}
+                />
+              </SeatReactionsProvider>
+            </GameTopBarSlotContext.Provider>
+          )}
+        </div>
         {fixture.isOver && (
           <GameOverPanel
             gameId={game}

@@ -71,7 +71,7 @@ for (const [game, scenario] of Object.entries(GAMES)) {
   for (const [width, height] of SIZES) {
     test(`${game} notepad leaves board and hand clear at ${width}x${height}`, async ({ page }) => {
       await page.setViewportSize({ width, height })
-      await page.goto(`/dev/games?game=${game}&scenario=${scenario}&theme=dark&frame=app`)
+      await page.goto(`/dev/games?game=${game}&scenario=${scenario}&theme=dark`)
       await page.getByTestId('gv-board').waitFor()
       await page.getByTestId('notepad-btn').click()
       await page.getByTestId('notepad').waitFor()

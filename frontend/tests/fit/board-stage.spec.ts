@@ -7,7 +7,7 @@ import { waitForSettled } from './settle'
 
 async function open(page: Page, scenario = 'mid', width = 1440, height = 900) {
   await page.setViewportSize({ width, height })
-  await page.goto(`/dev/games?game=borderwatch&scenario=${scenario}&theme=dark&lang=en&frame=app`)
+  await page.goto(`/dev/games?game=borderwatch&scenario=${scenario}&theme=dark&lang=en`)
   await page.getByTestId('bw-stage-viewport').waitFor()
   await waitForSettled(page)
 }

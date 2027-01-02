@@ -128,20 +128,34 @@ describe('parseRect', () => {
 describe('placePanel', () => {
   const button = { width: 40, height: 40 }
 
-  it('opens toward the larger half of the viewport', () => {
-    expect(placePanel({ ...button, x: 10, y: 10 }, VIEWPORT, 8)).toEqual({
-      alignEnd: false,
-      above: false,
-      maxHeight: 800 - 50 - 16,
+  it('opens below and to the right from the top-left quarter', () => {
+    expect(placePanel({ ...button, x: 10, y: 10 }, VIEWPORT, 8, 300)).toEqual({
+      x: 10,
+      width: 300,
+      top: 58,
+      maxHeight: 800 - 58 - 8,
     })
-    expect(placePanel({ ...button, x: 950, y: 750 }, VIEWPORT, 8)).toEqual({
-      alignEnd: true,
-      above: true,
+  })
+
+  it('opens above and to the left from the bottom-right quarter', () => {
+    expect(placePanel({ ...button, x: 950, y: 750 }, VIEWPORT, 8, 300)).toEqual({
+      x: 690,
+      width: 300,
+      bottom: 58,
       maxHeight: 750 - 16,
     })
   })
 
-  it('never reports a negative height', () => {
-    expect(placePanel({ ...button, x: 0, y: 0 }, { width: 40, height: 40 }, 8).maxHeight).toBe(0)
+  it('stays inside a narrow viewport', () => {
+    const narrow = { width: 390, height: 800 }
+    const placed = placePanel({ ...button, x: 200, y: 10 }, narrow, 8, 512)
+    expect(placed.width).toBe(374)
+    expect(placed.x).toBe(8)
+  })
+
+  it('never reports a negative size', () => {
+    const placed = placePanel({ ...button, x: 0, y: 0 }, { width: 10, height: 40 }, 8, 300)
+    expect(placed.width).toBe(0)
+    expect(placed.maxHeight).toBe(0)
   })
 })

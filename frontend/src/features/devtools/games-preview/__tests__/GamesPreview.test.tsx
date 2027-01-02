@@ -9,6 +9,7 @@ vi.mock('@/lib/sfx/engine', () => ({
 
 afterEach(() => {
   document.documentElement.removeAttribute('data-theme')
+  localStorage.clear()
 })
 
 describe('GamesPreview', () => {
@@ -59,15 +60,36 @@ describe('GamesPreview', () => {
     expect(document.documentElement.getAttribute('data-theme')).toBe('slate')
   })
 
-  it('reports theme, game and scenario changes', () => {
+  it('keeps every control in the floating panel, out of the page', () => {
     const onChange = vi.fn()
     render(<GamesPreview game='tictactoe' scenario='start' theme='dark' onChange={onChange} />)
+    // Closed: nothing but the game page and the floating button.
+    expect(screen.queryByTestId('preview-controls')).toBeNull()
+    expect(screen.getByTestId('preview-app-header')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Preview controls' }))
+    const panel = screen.getByTestId('preview-controls')
+    // Portaled to the body, never inside the previewed page.
+    expect(screen.getByTestId('games-preview')).not.toContainElement(panel)
     fireEvent.click(screen.getByTestId('preview-theme-slate'))
     fireEvent.click(screen.getByTestId('preview-game-rootaccess'))
     fireEvent.click(screen.getByTestId('preview-scenario-gameOver'))
+    fireEvent.click(screen.getByTestId('preview-lang-es'))
     expect(onChange).toHaveBeenNthCalledWith(1, { theme: 'slate' })
     expect(onChange).toHaveBeenNthCalledWith(2, { game: 'rootaccess' })
     expect(onChange).toHaveBeenNthCalledWith(3, { scenario: 'gameOver' })
+    expect(onChange).toHaveBeenNthCalledWith(4, { lang: 'es' })
+  })
+
+  it('refuses the next move from the Reject next move tool', () => {
+    render(<GamesPreview game='tictactoe' scenario='start' theme='dark' onChange={vi.fn()} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Preview controls' }))
+    fireEvent.click(screen.getByTestId('preview-reject-next'))
+    expect(screen.getByTestId('preview-reject-next')).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(screen.getByRole('button', { name: 'Cell 4' }))
+    expect(screen.queryByRole('button', { name: 'Cell 4: X' })).toBeNull()
+    expect(screen.getByTestId('preview-reject-next')).toHaveAttribute('aria-pressed', 'false')
+    fireEvent.click(screen.getByRole('button', { name: 'Cell 4' }))
+    expect(screen.getByRole('button', { name: 'Cell 4: X' })).toBeInTheDocument()
   })
 
   it('applies a local TicTacToe move through the preview reducer', () => {

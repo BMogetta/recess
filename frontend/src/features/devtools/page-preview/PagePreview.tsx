@@ -24,6 +24,7 @@ import {
   usePreviewTheme,
 } from '../games-preview/GamesPreview'
 import styles from '../games-preview/GamesPreview.module.css'
+import { PreviewControlRow, PreviewControls } from '../PreviewControls'
 import { ME, NOTIFICATIONS, ROOM_ID, setLobbyScenario, setRoomScenario } from './fixtures'
 import { installMockServer } from './mockServer'
 import {
@@ -88,7 +89,8 @@ interface Props extends PagePreviewSelection {
 /**
  * Dev-only preview of the app's pages. A mock backend answers API calls with
  * fixtures and sockets open but stay silent, so the real page components
- * render unchanged without a server.
+ * render unchanged without a server. The controls float in
+ * `PreviewControls`, so the page gets the same space as in the real app.
  */
 export function PagePreview({
   page,
@@ -101,6 +103,7 @@ export function PagePreview({
   usePreviewTheme(theme)
   usePreviewLang(lang)
   const [ready, setReady] = useState(false)
+  const [resetKey, setResetKey] = useState(0)
 
   useEffect(() => {
     const restore = installMockServer()
@@ -130,53 +133,82 @@ export function PagePreview({
 
   return (
     <div className={styles.root} {...testId('page-preview')}>
-      <div className={styles.toolbar}>
-        <Segmented
-          label='Page'
-          options={PREVIEW_PAGES}
-          value={page}
-          getLabel={p => PAGE_LABELS[p]}
-          onSelect={p => onChange({ page: p })}
-          idPrefix='preview-page'
-        />
-        <Segmented
-          label='Theme'
-          options={PREVIEW_THEMES}
-          value={theme}
-          getLabel={t => THEME_LABELS[t]}
-          onSelect={t => onChange({ theme: t })}
-          idPrefix='preview-theme'
-        />
-        <Segmented
-          label='Language'
-          options={PREVIEW_LANGS}
-          value={lang ?? 'en'}
-          getLabel={l => l.toUpperCase()}
-          onSelect={l => onChange({ lang: l })}
-          idPrefix='preview-lang'
-        />
-        {page === 'lobby' && (
+      <PreviewControls>
+        <PreviewControlRow label='Page'>
           <Segmented
-            label='Lobby'
-            options={LOBBY_SCENARIOS}
-            value={lobby}
-            getLabel={l => LOBBY_LABELS[l]}
-            onSelect={l => onChange({ lobby: l })}
-            idPrefix='preview-lobby'
+            label='Page'
+            options={PREVIEW_PAGES}
+            value={page}
+            getLabel={p => PAGE_LABELS[p]}
+            onSelect={p => onChange({ page: p })}
+            idPrefix='preview-page'
           />
+        </PreviewControlRow>
+        {page === 'lobby' && (
+          <PreviewControlRow label='Lobby'>
+            <Segmented
+              label='Lobby'
+              options={LOBBY_SCENARIOS}
+              value={lobby}
+              getLabel={l => LOBBY_LABELS[l]}
+              onSelect={l => onChange({ lobby: l })}
+              idPrefix='preview-lobby'
+            />
+          </PreviewControlRow>
         )}
         {page === 'room' && (
-          <Segmented
-            label='Room'
-            options={ROOM_SCENARIOS}
-            value={room}
-            getLabel={r => ROOM_LABELS[r]}
-            onSelect={r => onChange({ room: r })}
-            idPrefix='preview-room'
-          />
+          <PreviewControlRow label='Room'>
+            <Segmented
+              label='Room'
+              options={ROOM_SCENARIOS}
+              value={room}
+              getLabel={r => ROOM_LABELS[r]}
+              onSelect={r => onChange({ room: r })}
+              idPrefix='preview-room'
+            />
+          </PreviewControlRow>
         )}
-      </div>
-      {ready && <PageBody key={`${page}-${room}-${lobby}`} page={page} room={room} lobby={lobby} />}
+        <PreviewControlRow label='Theme'>
+          <Segmented
+            label='Theme'
+            options={PREVIEW_THEMES}
+            value={theme}
+            getLabel={t => THEME_LABELS[t]}
+            onSelect={t => onChange({ theme: t })}
+            idPrefix='preview-theme'
+          />
+        </PreviewControlRow>
+        <PreviewControlRow label='Language'>
+          <Segmented
+            label='Language'
+            options={PREVIEW_LANGS}
+            value={lang ?? 'en'}
+            getLabel={l => l.toUpperCase()}
+            onSelect={l => onChange({ lang: l })}
+            idPrefix='preview-lang'
+          />
+        </PreviewControlRow>
+        <PreviewControlRow label='Tools'>
+          <div className={styles.tools}>
+            <button
+              type='button'
+              className='btn btn-ghost btn-sm'
+              onClick={() => setResetKey(k => k + 1)}
+              {...testId('preview-reset')}
+            >
+              Reset
+            </button>
+          </div>
+        </PreviewControlRow>
+      </PreviewControls>
+      {ready && (
+        <PageBody
+          key={`${page}-${room}-${lobby}-${resetKey}`}
+          page={page}
+          room={room}
+          lobby={lobby}
+        />
+      )}
     </div>
   )
 }
