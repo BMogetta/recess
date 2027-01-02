@@ -174,7 +174,7 @@ describe('MatchSummary game bodies', () => {
     renderSummary({ ...fixtureProps('containmentprotocol', 'victory') })
     expect(screen.getByTestId('match-summary-title')).toHaveTextContent('Team victory')
     expect(screen.getByTestId('cp-summary-score')).toHaveTextContent('Team score 25/25')
-    expect(screen.getByTestId('cp-summary-rating')).toHaveTextContent('Perfect protocol')
+    expect(screen.getByTestId('cp-summary-rating')).toHaveTextContent('Legendary')
   })
 
   it('Containment Protocol: an abandoned game shows the platform result, not the mid-game state', () => {

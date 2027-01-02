@@ -1316,12 +1316,14 @@
       "abandoned": "The game was abandoned."
     },
     "rating": {
-      "catastrophic": "Catastrophic detonation",
-      "critical": "Critical failure: nearly every module compromised",
-      "partial": "Partial containment",
-      "success": "Successful operation",
-      "elite": "Elite defusal",
-      "perfect": "Perfect protocol (100% neutralized)"
+      "horrible": "Horrible (the spectators boo)",
+      "mediocre": "Mediocre (scant applause)",
+      "honorable": "Honorable (it won't go down in history)",
+      "excellent": "Excellent (the crowd is delighted)",
+      "extraordinary": "Extraordinary (it will be etched in memory)",
+      "legendary": "Legendary (absolute perfection; the audience will never forget this night)",
+      "legendaryAdvanced": "Legendary (the audience is left speechless)",
+      "divine": "Divine (the stars, jealous of the show, abandon the sky)"
     },
     "rules": {
       "objective": "Objective",
@@ -1349,7 +1351,7 @@
       "modeBase": "Base: 5 systems, max score 25.",
       "modeAdvanced": "Advanced: adds a multicolor system (max 30). Multicolor cannot be named; any color clue also points at multicolor cards.",
       "rating": "Rating",
-      "ratingTable": "0-5 Catastrophic detonation, 6-10 Critical failure, 11-15 Partial containment, 16-20 Successful operation, 21-24 Elite defusal, 25 Perfect protocol. Advanced Mode: 21-29 elite, 30 perfect."
+      "ratingTable": "0-5 Horrible, 6-10 Mediocre, 11-15 Honorable, 16-20 Excellent, 21-24 Extraordinary, 25 Legendary. Advanced Mode (six systems): 0-5 Horrible, 6-10 Mediocre, 11-15 Honorable, 16-20 Excellent, 21-24 Extraordinary, 25-29 Legendary, 30 Divine."
     },
     "cable": "{{color}} cable",
     "copies": "{{n}} of 10",

@@ -72,20 +72,27 @@ describe('containmentprotocol logic', () => {
   it('maps scores to the rating table', () => {
     const r = (s: number, m = 25) => teamRatingKey(s, m).split('.').pop()
     expect([0, 5, 6, 10, 11, 15, 16, 20, 21, 24, 25].map(s => r(s))).toEqual([
-      'catastrophic',
-      'catastrophic',
-      'critical',
-      'critical',
-      'partial',
-      'partial',
-      'success',
-      'success',
-      'elite',
-      'elite',
-      'perfect',
+      'horrible',
+      'horrible',
+      'mediocre',
+      'mediocre',
+      'honorable',
+      'honorable',
+      'excellent',
+      'excellent',
+      'extraordinary',
+      'extraordinary',
+      'legendary',
     ])
-    expect(r(29, 30)).toBe('elite')
-    expect(r(30, 30)).toBe('perfect')
+    // Advanced Mode (six systems) has its own top of the table.
+    expect([0, 20, 24, 25, 29, 30].map(s => r(s, 30))).toEqual([
+      'horrible',
+      'excellent',
+      'extraordinary',
+      'legendaryAdvanced',
+      'legendaryAdvanced',
+      'divine',
+    ])
   })
 
   it('a card is playable when it extends its stack by one', () => {

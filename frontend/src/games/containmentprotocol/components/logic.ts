@@ -58,21 +58,28 @@ export function groupDiscard(
   }))
 }
 
+/** Points of a Base Mode game: five systems of five. */
+const BASE_MAX_SCORE = 25
+
 /**
- * Rating label key for a final team score (section 7). The table covers Base
- * Mode; Advanced Mode keeps the same bands with 21 to max-1 as elite and only
- * the maximum as perfect.
+ * Rating label key for a final team score (section 7). Base Mode (25 points)
+ * tops out at legendary. Advanced Mode (six systems, 30 points) has its own
+ * table: 25 to 29 is legendary with another verdict, and only the maximum is
+ * divine.
  *
  * @package
  */
 export function teamRatingKey(score: number, maxScore: number): string {
   const base = 'containmentprotocol.rating.'
-  if (score >= maxScore) return `${base}perfect`
-  if (score >= 21) return `${base}elite`
-  if (score >= 16) return `${base}success`
-  if (score >= 11) return `${base}partial`
-  if (score >= 6) return `${base}critical`
-  return `${base}catastrophic`
+  const advanced = maxScore > BASE_MAX_SCORE
+  if (advanced && score >= maxScore) return `${base}divine`
+  if (advanced && score >= BASE_MAX_SCORE) return `${base}legendaryAdvanced`
+  if (score >= maxScore) return `${base}legendary`
+  if (score >= 21) return `${base}extraordinary`
+  if (score >= 16) return `${base}excellent`
+  if (score >= 11) return `${base}honorable`
+  if (score >= 6) return `${base}mediocre`
+  return `${base}horrible`
 }
 
 /** Whether the local player may discard now (section 5.2). @package */

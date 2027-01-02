@@ -161,14 +161,16 @@ describe('ContainmentProtocol', () => {
     const debrief = within(screen.getByTestId('cp-debrief'))
     expect(debrief.getByRole('heading')).toHaveTextContent('Protocol complete')
     expect(debrief.getByText('Team score 25/25')).toBeInTheDocument()
-    expect(screen.getByTestId('cp-rating')).toHaveTextContent('Perfect protocol (100% neutralized)')
+    expect(screen.getByTestId('cp-rating')).toHaveTextContent(
+      'Legendary (absolute perfection; the audience will never forget this night)',
+    )
     expect(screen.queryByTestId('cp-play')).not.toBeInTheDocument()
   })
 
   it('shows a defeat as a detonation with score 0', () => {
     renderScenario('defeat')
     expect(screen.getByTestId('cp-debrief')).toHaveAttribute('data-outcome', 'defeat')
-    expect(screen.getByTestId('cp-rating')).toHaveTextContent('Catastrophic detonation')
+    expect(screen.getByTestId('cp-rating')).toHaveTextContent('Horrible (the spectators boo)')
   })
 
   it('shows spectators every hand face down, without actions', () => {
