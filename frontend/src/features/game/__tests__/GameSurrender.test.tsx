@@ -102,7 +102,6 @@ vi.mock('../components/GameTopBar', () => ({
     </button>
   ),
 }))
-vi.mock('../components/NotepadButton', () => ({ NotepadButton: () => null }))
 
 import { sessions } from '@/lib/api/sessions'
 import { Game } from '../Game'

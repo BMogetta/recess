@@ -2008,7 +2008,7 @@
       "chat": "Abrir o cerrar tus mensajes",
       "friends": "Abrir o cerrar la lista de amigos",
       "settings": "Abrir la configuración",
-      "notepad": "Abrir o cerrar tus notas (en una partida)"
+      "notepad": "Abrir o cerrar tus notas"
     }
   },
   "errors": {
@@ -2214,11 +2214,15 @@
   "notepad": {
     "title": "Notas",
     "open": "Notas",
+    "openWithText": "Notas (tiene texto)",
     "openTitle": "Notas ({{keys}})",
     "close": "Cerrar notas",
+    "pin": "Fijar las notas al costado",
+    "pinTitle": "Fijar al costado",
+    "floatTitle": "Desfijar: flotar en una ventana",
+    "move": "Mover la ventana de notas: las flechas la mueven, Mayús + flechas cambian su tamaño",
     "placeholder": "Cartas vistas, sospechas, planes...",
-    "privateHint": "Solo en este dispositivo: nadie más ve estas notas. Se borran cuando termina la partida.",
-    "endedHint": "La partida terminó: estas notas ya no se guardan y desaparecen al salir."
+    "privateHint": "Se guardan solo en este dispositivo: nadie más ve estas notas."
   },
   "gameSettings": {
     "title": "Ajustes del juego",

@@ -7,6 +7,7 @@ import { notifications } from '@/features/notifications/api'
 import { useRoomStore } from '@/stores/roomStore'
 import { useSettingsStore } from '@/stores/settingsStore'
 import { useAppStore } from '@/stores/store'
+import { useNotepad } from '@/ui/notepad'
 import { ToastProvider } from '@/ui/Toast'
 import { AppHeader } from '../components/AppHeader'
 
@@ -88,6 +89,23 @@ describe('AppHeader overlays', () => {
     await userEvent.click(within(menu).getByRole('menuitem', { name: /log out/i }))
     expect(onLogout).toHaveBeenCalledTimes(1)
     expect(screen.queryByRole('menu')).toBeNull()
+  })
+
+  it('carries the notepad toggle and publishes its height for what sticks below it', async () => {
+    useNotepad.setState({ open: false, text: '' })
+    const { unmount } = renderHeader()
+    const header = screen.getByRole('banner')
+    const toggle = within(header).getByRole('button', { name: 'Notes' })
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    await userEvent.click(toggle)
+    expect(useNotepad.getState().open).toBe(true)
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    act(() => useNotepad.setState({ open: false, text: 'a note' }))
+    expect(within(header).getByRole('button', { name: 'Notes (has text)' })).toBeInTheDocument()
+    expect(document.documentElement.style.getPropertyValue('--app-header-h')).toMatch(/px$/)
+    unmount()
+    expect(document.documentElement.style.getPropertyValue('--app-header-h')).toBe('')
+    useNotepad.setState({ open: false, text: '' })
   })
 
   it('says so when logout fails', async () => {

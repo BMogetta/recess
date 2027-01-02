@@ -1,0 +1,171 @@
+/* The private notepad: the dock that holds it beside the page, the panel
+   (docked or floating) and the navbar toggle's dot. */
+
+/* The page area and, while the notepad is docked, the notepad beside it.
+   The docked panel takes layout space, so the page (a game table fits its
+   box) shrinks instead of being covered. */
+.dock {
+  /* Width of the side column on wide screens, height of the strip above
+     the page on narrow ones. */
+  --notepad-w: 18rem;
+  --notepad-h: 11rem;
+  /* How far down the docked panel sticks while the page scrolls: under the
+     sticky navbar, whose height AppHeader publishes. */
+  --notepad-top: var(--app-header-h, 0px);
+
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  min-height: 0;
+  padding: var(--space-2) var(--space-3) var(--space-3);
+  background: linear-gradient(180deg, var(--color-bg-elevated) 0%, var(--color-bg-surface) 100%);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+}
+
+/* Docked: a column on the right that stays in view while a long page
+   scrolls, as tall as the screen below the navbar (never taller than a page
+   locked to the viewport, such as the game screen). */
+.panel[data-mode="pinned"] {
+  flex: 0 0 var(--notepad-w);
+  order: 1;
+  position: sticky;
+  top: calc(var(--notepad-top) + var(--space-2));
+  align-self: flex-start;
+  height: calc(100dvh - var(--notepad-top) - 2 * var(--space-2));
+  max-height: calc(100% - 2 * var(--space-2));
+  margin: var(--space-2) var(--space-2) var(--space-2) 0;
+}
+
+/* Floating: a window over the page, always opaque (the gradient ends on the
+   surface colour), moved and resized by the player. */
+.panel[data-mode="floating"] {
+  position: fixed;
+  z-index: var(--z-floating-window);
+  background: var(--color-bg-surface);
+  border-color: var(--color-border-bright);
+  box-shadow: var(--shadow-card-raised);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.head[data-draggable] {
+  cursor: var(--cursor-grab);
+  touch-action: none;
+  user-select: none;
+}
+
+.head[data-draggable]:active {
+  cursor: var(--cursor-grabbing);
+}
+
+.title {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-right: auto;
+  font-size: var(--text-xs);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--color-interactive);
+}
+
+.head[data-draggable] .title {
+  cursor: var(--cursor-grab);
+}
+
+.iconAction {
+  flex-shrink: 0;
+}
+
+.grip {
+  cursor: var(--cursor-grab);
+  touch-action: none;
+}
+
+.field {
+  flex: 1;
+  min-height: 0;
+  resize: none;
+  font-size: var(--text-sm);
+  font-family: var(--font-body);
+  line-height: var(--line-height-base);
+}
+
+.hint {
+  font-size: var(--text-xs);
+  line-height: var(--line-height-base);
+  color: var(--color-text-muted);
+}
+
+/* Navbar toggle: a dot while the note has text. A filled circle ringed in
+   the navbar colour, so it reads as a shape on the button's border, not as
+   a colour change of the icon. */
+.dot {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--color-interactive);
+  box-shadow: 0 0 0 2px var(--color-bg-surface);
+  pointer-events: none;
+}
+
+@media (max-width: 1024px) {
+  .dock {
+    --notepad-w: 15rem;
+  }
+}
+
+/* Tablets and phones: a strip above the page, so a game's hand keeps the
+   bottom edge and the page keeps the full width. It sticks just below the
+   navbar while a long page scrolls, over the content that passes under it. */
+@media (max-width: 768px) {
+  .dock {
+    flex-direction: column;
+  }
+
+  .panel[data-mode="pinned"] {
+    flex: 0 0 var(--notepad-h);
+    order: 0;
+    z-index: var(--z-sticky);
+    top: var(--notepad-top);
+    align-self: stretch;
+    height: var(--notepad-h);
+    max-height: none;
+    margin: var(--space-2) var(--space-2) 0;
+    gap: var(--space-1);
+    padding: var(--space-1) var(--space-2) var(--space-2);
+    background: var(--color-bg-surface);
+  }
+}
+
+@media (max-width: 640px) {
+  /* Phones lower --font-scale; one step up keeps the notes readable. */
+  .field {
+    font-size: var(--text-base);
+  }
+}
+
+/* Touch screens: 44px targets for the header buttons. */
+@media (pointer: coarse) {
+  .iconAction {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}

@@ -51,14 +51,6 @@ export const PREVIEW_VIEWS = [
 ] as const
 export type PreviewView = (typeof PREVIEW_VIEWS)[number]
 
-export const PREVIEW_FRAMES = ['preview', 'app'] as const
-/**
- * 'preview' shows the preview toolbars; 'app' hides them behind a stand-in
- * of the real app header, so a game gets exactly the space it has in a real
- * session (used by the fit checks).
- */
-export type PreviewFrame = (typeof PREVIEW_FRAMES)[number]
-
 export const PREVIEW_LANGS = ['en', 'es'] as const
 export type PreviewLang = (typeof PREVIEW_LANGS)[number]
 
@@ -66,6 +58,5 @@ export interface GamesPreviewSelection {
   game: PreviewView
   scenario: PreviewScenario
   theme: PreviewTheme
-  frame?: PreviewFrame
   lang?: PreviewLang
 }

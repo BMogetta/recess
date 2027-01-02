@@ -2,12 +2,10 @@ import { createFileRoute, redirect } from '@tanstack/react-router'
 import { GamesPreview } from '@/features/devtools/games-preview/GamesPreview'
 import {
   type GamesPreviewSelection,
-  PREVIEW_FRAMES,
   PREVIEW_LANGS,
   PREVIEW_SCENARIOS,
   PREVIEW_THEMES,
   PREVIEW_VIEWS,
-  type PreviewFrame,
   type PreviewLang,
   type PreviewScenario,
   type PreviewTheme,
@@ -30,9 +28,6 @@ export const Route = createFileRoute('/dev/games')({
     scenario: pick<PreviewScenario>(PREVIEW_SCENARIOS, search.scenario, 'myTurn'),
     theme: pick<PreviewTheme>(PREVIEW_THEMES, search.theme, 'dark'),
     // Optional: absent keeps the URL clean and the current language.
-    ...(PREVIEW_FRAMES.includes(search.frame as PreviewFrame)
-      ? { frame: search.frame as PreviewFrame }
-      : {}),
     ...(PREVIEW_LANGS.includes(search.lang as PreviewLang)
       ? { lang: search.lang as PreviewLang }
       : {}),

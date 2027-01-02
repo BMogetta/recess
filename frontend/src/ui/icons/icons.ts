@@ -19,6 +19,7 @@ import {
   Eye,
   Flag,
   Gamepad2,
+  GripHorizontal,
   Info,
   Keyboard,
   Lock,
@@ -29,10 +30,13 @@ import {
   MousePointer2,
   NotebookPen,
   Palette,
+  Pin,
+  PinOff,
   Plus,
   Send,
   Settings,
   ShieldCheck,
+  SlidersHorizontal,
   Smile,
   Trash2,
   Users,
@@ -61,9 +65,13 @@ export const ICONS = {
   clipboard: Clipboard,
   clock: Clock,
   close: X,
+  /** The dev preview controls button (/dev/games, /dev/preview). */
+  controls: SlidersHorizontal,
   copy: Copy,
   dice: Dices,
   gamepad: Gamepad2,
+  /** Handle that moves a floating window (arrow keys on it move it too). */
+  'drag-handle': GripHorizontal,
   eye: Eye,
   fit: Maximize,
   flag: Flag,
@@ -75,9 +83,11 @@ export const ICONS = {
   message: MessageSquare,
   minus: Minus,
   more: Ellipsis,
-  /** The private table notepad (game top bar). */
+  /** The private notepad (navbar). */
   notepad: NotebookPen,
   palette: Palette,
+  /** Dock a floating window in the page's layout. */
+  pin: Pin,
   plus: Plus,
   send: Send,
   settings: Settings,
@@ -89,6 +99,8 @@ export const ICONS = {
   /** The operating system's own mouse cursor (Settings > Appearance). */
   'system-cursor': MousePointer2,
   trash: Trash2,
+  /** Float a docked panel in its own window. */
+  unpin: PinOff,
   users: Users,
   volume: Volume2,
 } satisfies Record<string, ComponentType<LucideProps>>

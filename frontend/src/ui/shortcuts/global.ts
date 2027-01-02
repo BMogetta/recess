@@ -3,8 +3,8 @@ import type { Shortcut } from './types'
 
 /**
  * Actions every page has, in the global scope. Defaults: `?` help, `C`
- * messages, `F` friends, `,` settings, `N` the table notepad (the game
- * screen registers it). Players can rebind each one.
+ * messages, `F` friends, `,` settings, `N` the notepad (its navbar toggle
+ * registers it). Players can rebind each one.
  */
 export const GLOBAL_HOTKEYS = defineAppHotkeys({
   'global.help': { hotkey: '?', meta: { name: 'shortcuts.global.help' } },

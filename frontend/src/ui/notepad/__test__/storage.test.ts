@@ -1,5 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { clearNotes, loadNotes, NOTES_MAX_AGE_MS, pruneNotes, saveNotes } from '../storage'
+import {
+  discardSessionNotes,
+  loadMode,
+  loadNote,
+  MODE_KEY,
+  NOTE_KEY,
+  saveMode,
+  saveNote,
+} from '../storage'
 
 afterEach(() => {
   localStorage.clear()
@@ -7,56 +15,43 @@ afterEach(() => {
 })
 
 describe('notepad storage', () => {
-  it('keeps notes per session', () => {
-    saveNotes('s1', 'red 5 is gone')
-    saveNotes('s2', 'bluffs a lot')
-    expect(loadNotes('s1')).toBe('red 5 is gone')
-    expect(loadNotes('s2')).toBe('bluffs a lot')
-    expect(loadNotes('s3')).toBe('')
+  it('keeps one global note and removes the entry when it is emptied', () => {
+    expect(loadNote()).toBe('')
+    saveNote('red 5 is gone')
+    expect(loadNote()).toBe('red 5 is gone')
+    saveNote('')
+    expect(localStorage.getItem(NOTE_KEY)).toBeNull()
   })
 
-  it('removes the entry for empty notes and on clear', () => {
-    saveNotes('s1', 'x')
-    saveNotes('s1', '')
+  it('keeps the mode, pinned until one is stored or when it is unreadable', () => {
+    expect(loadMode()).toBe('pinned')
+    saveMode('floating')
+    expect(loadMode()).toBe('floating')
+    localStorage.setItem(MODE_KEY, '"sideways"')
+    expect(loadMode()).toBe('pinned')
+  })
+
+  it('drops every per-session entry and nothing else', () => {
+    localStorage.setItem('recess:notepad:s1', 'a')
+    localStorage.setItem('recess:notepad:s2', 'b')
+    saveNote('kept')
+    discardSessionNotes()
     expect(localStorage.getItem('recess:notepad:s1')).toBeNull()
-    saveNotes('s2', 'y')
-    clearNotes('s2')
-    expect(loadNotes('s2')).toBe('')
-  })
-
-  it('reads unreadable entries as no notes', () => {
-    localStorage.setItem('recess:notepad:s1', '{not json')
-    localStorage.setItem('recess:notepad:s2', JSON.stringify({ text: 3 }))
-    expect(loadNotes('s1')).toBe('')
-    expect(loadNotes('s2')).toBe('')
-  })
-
-  it('prunes old and unreadable entries only', () => {
-    const now = 10 * NOTES_MAX_AGE_MS
-    saveNotes('old', 'a', now - NOTES_MAX_AGE_MS - 1)
-    saveNotes('fresh', 'b', now - 1000)
-    localStorage.setItem('recess:notepad:bad', 'nope')
-    localStorage.setItem('recess:emoji-recents', '[]')
-    pruneNotes(now)
-    expect(loadNotes('old')).toBe('')
-    expect(loadNotes('fresh')).toBe('b')
-    expect(localStorage.getItem('recess:notepad:bad')).toBeNull()
-    expect(localStorage.getItem('recess:emoji-recents')).toBe('[]')
+    expect(localStorage.getItem('recess:notepad:s2')).toBeNull()
+    expect(loadNote()).toBe('kept')
   })
 
   it('works without storage', () => {
-    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
-      throw new Error('denied')
-    })
-    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
-      throw new Error('denied')
-    })
-    vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(() => {
-      throw new Error('denied')
-    })
-    expect(() => saveNotes('s1', 'x')).not.toThrow()
-    expect(loadNotes('s1')).toBe('')
-    expect(() => clearNotes('s1')).not.toThrow()
-    expect(() => pruneNotes()).not.toThrow()
+    for (const method of ['getItem', 'setItem', 'removeItem', 'key'] as const) {
+      vi.spyOn(Storage.prototype, method).mockImplementation(() => {
+        throw new Error('denied')
+      })
+    }
+    expect(loadNote()).toBe('')
+    expect(loadMode()).toBe('pinned')
+    expect(() => saveNote('x')).not.toThrow()
+    expect(() => saveNote('')).not.toThrow()
+    expect(() => saveMode('floating')).not.toThrow()
+    expect(() => discardSessionNotes()).not.toThrow()
   })
 })

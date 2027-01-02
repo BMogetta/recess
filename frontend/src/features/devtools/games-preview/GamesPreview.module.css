@@ -1,4 +1,5 @@
-/* Games preview (dev only): header + toolbar + in-game stage */
+/* Games preview (dev only): the previewed view; its controls float in
+   PreviewControls, out of the layout. */
 
 .root {
   flex: 1;
@@ -18,46 +19,6 @@
 .root:has([data-room-page]) {
   height: 100%;
   min-height: 0;
-}
-
-.header {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--space-3);
-  padding: var(--space-4) var(--space-6);
-  border-bottom: 1px solid var(--color-border);
-}
-
-.headerLabel {
-  font-family: var(--font-display);
-  font-size: var(--text-xs);
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
-  color: var(--color-interactive);
-}
-
-.headerTitle {
-  font-family: var(--font-mono);
-  font-size: var(--text-base);
-  font-weight: var(--font-weight-medium);
-  color: var(--color-text-primary);
-  letter-spacing: 0.05em;
-}
-
-.headerNote {
-  font-size: var(--text-xs);
-  color: var(--color-text-muted);
-  margin-right: auto;
-}
-
-.toolbar {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--space-3);
-  padding: var(--space-3) var(--space-6);
-  border-bottom: 1px solid var(--color-border);
 }
 
 .segmented {
@@ -99,9 +60,11 @@
   color: var(--color-bg-base);
 }
 
-.stageTools {
+/* Buttons row of the preview controls panel. */
+.tools {
   display: flex;
-  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: var(--space-2);
 }
 
 .replayStage {
@@ -117,11 +80,4 @@
 
 .stage {
   min-height: 0;
-}
-
-@media (max-width: 640px) {
-  .header,
-  .toolbar {
-    padding: var(--space-3);
-  }
 }

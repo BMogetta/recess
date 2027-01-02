@@ -33,6 +33,7 @@ import { useSettingsStore } from '../stores/settingsStore'
 import { useSocketStore } from '../stores/socketStore'
 import { useAppStore } from '../stores/store'
 import { GatewayNotices } from '../ui/GatewayNotices'
+import { closeNotepad, NotepadDock } from '../ui/notepad'
 import { ToastProvider } from '../ui/Toast'
 import { VersionBadge } from '../ui/VersionBadge'
 
@@ -109,6 +110,8 @@ function RootComponent() {
   useEffect(() => {
     if (!player) {
       disconnectGateway()
+      // No navbar toggle without a player: the note stays, the panel closes.
+      closeNotepad()
     }
   }, [player, disconnectGateway])
 
@@ -134,9 +137,12 @@ function RootComponent() {
               <BroadcastBanners />
             </div>
             {player && <AppHeader onLogout={handleLogout} />}
-            <div className='app-main' data-friends-clear={player ? '' : undefined}>
-              <Outlet />
-            </div>
+            {/* The private notepad docks beside every page (or floats over it). */}
+            <NotepadDock>
+              <div className='app-main' data-friends-clear={player ? '' : undefined}>
+                <Outlet />
+              </div>
+            </NotepadDock>
           </div>
 
           {player && (

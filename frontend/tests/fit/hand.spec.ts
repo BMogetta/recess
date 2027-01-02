@@ -9,7 +9,7 @@ const GAMES = ['borderwatch', 'rootaccess', 'centralyard', 'bureaucracy']
 
 async function open(page: Page, game: string, width: number, height: number) {
   await page.setViewportSize({ width, height })
-  await page.goto(`/dev/games?game=${game}&scenario=mid&theme=dark&lang=en&frame=app`)
+  await page.goto(`/dev/games?game=${game}&scenario=mid&theme=dark&lang=en`)
   await page.getByTestId('card-hand-slot-0').waitFor()
   await waitForSettled(page)
 }

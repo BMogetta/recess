@@ -568,8 +568,9 @@ and a field renamed on one side fails a test:
 Every game renders into the `GameTable` layout (`frontend/src/ui/layout/`),
 which must fit the screen without page scroll. A Playwright check keeps it
 that way. It needs no backend: it starts its own Vite server and loads the
-`/dev/games` preview with `frame=app`, which puts a copy of the app header
-above the game.
+`/dev/games` preview, which puts a copy of the app header above the game
+and keeps its own controls in a floating button out of the layout, so the
+game gets exactly the space it has in a real session.
 
 ```bash
 cd frontend

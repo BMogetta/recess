@@ -1,0 +1,58 @@
+/* Dev preview controls: a floating button and its panel, fixed over the
+   page at the top of the z scale, so they never take layout space. */
+
+.toggle {
+  position: fixed;
+  z-index: var(--z-devtools);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  color: var(--color-bg-base);
+  background: var(--color-interactive);
+  border: 1px solid var(--color-border-bright);
+  border-radius: 50%;
+  box-shadow: var(--shadow-card);
+  cursor: var(--cursor-grab);
+  touch-action: none;
+  user-select: none;
+}
+
+.toggle[data-dragging] {
+  cursor: var(--cursor-grabbing);
+}
+
+.toggle:focus-visible {
+  outline: none;
+  box-shadow:
+    0 0 0 2px var(--color-focus-ring),
+    var(--shadow-card);
+}
+
+.panel {
+  position: fixed;
+  z-index: var(--z-devtools);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  overflow: auto;
+  background: var(--color-bg-elevated);
+  border: 1px solid var(--color-border-bright);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+}
+
+.row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.rowLabel {
+  font-size: var(--text-xs);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
