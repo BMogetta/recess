@@ -7,5 +7,5 @@
   "services/match-service": "0.7.2-alpha.1",
   "services/notification-service": "0.8.2-alpha.1",
   "services/ws-gateway": "0.6.2-alpha.1",
-  "frontend": "0.12.0-alpha.1"
+  "frontend": "0.13.0-alpha.1"
 }
