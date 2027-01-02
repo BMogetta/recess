@@ -168,6 +168,12 @@
     display: none;
   }
 
+  /* Five icons, the notepad toggle included, and the avatar beside the
+     wordmark: tighter gaps keep them on one row down to 320px. */
+  .actions {
+    gap: var(--space-1);
+  }
+
   /* With the friends entry in the header the row holds six icons and the
      avatar: tighter gaps and a visually hidden wordmark (still the link's
      accessible name) keep it on one row down to 320px. */
