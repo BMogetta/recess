@@ -95,6 +95,18 @@ describe('ContainmentProtocol', () => {
     expect(seat).toContainElement(screen.getByTestId('cp-hand-p-lin').querySelector('header'))
   })
 
+  it('lists the clue colors on one row and the values on another', async () => {
+    const user = userEvent.setup()
+    renderScenario('mid')
+    await user.click(screen.getByRole('button', { name: 'Scan lin' }))
+    const colors = within(screen.getByTestId('cp-clue-colors')).getAllByRole('button')
+    const values = within(screen.getByTestId('cp-clue-values')).getAllByRole('button')
+    expect(colors.length).toBeGreaterThan(0)
+    expect(values).toHaveLength(5)
+    expect(colors.every(b => b.dataset.color)).toBe(true)
+    expect(values.every(b => !b.dataset.color)).toBe(true)
+  })
+
   it('plays and discards a selected own card', async () => {
     const user = userEvent.setup()
     const { onMove } = renderScenario('mid')

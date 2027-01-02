@@ -192,6 +192,34 @@ export function ContainmentProtocol({
                 {teammates.map(pid => {
                   const hand = state.hands[pid] ?? []
                   const isTarget = clueTarget === pid
+                  const clueOption = (o: (typeof options)[number]) => {
+                    const chosen =
+                      clue !== null &&
+                      ('color' in clue ? o.key === clue.color : o.key === String(clue.value))
+                    const label =
+                      'color' in o.choice
+                        ? colorName(o.choice.color)
+                        : t('containmentprotocol.valueN', { n: o.choice.value })
+                    return (
+                      <button
+                        key={o.key}
+                        type='button'
+                        className={styles.clueOption}
+                        data-color={'color' in o.choice ? o.choice.color : undefined}
+                        aria-pressed={chosen}
+                        disabled={o.touched.length === 0 || pending}
+                        title={
+                          o.touched.length === 0
+                            ? t('containmentprotocol.clueTouchesNothing')
+                            : undefined
+                        }
+                        onClick={() => setClue(chosen ? null : o.choice)}
+                        {...testId(`cp-clue-${o.key}`)}
+                      >
+                        {label}
+                      </button>
+                    )
+                  }
                   return (
                     <section
                       key={pid}
@@ -254,37 +282,11 @@ export function ContainmentProtocol({
                           aria-label={t('containmentprotocol.cluePanel', { name: name(pid) })}
                           {...testId('cp-clue-panel')}
                         >
-                          <div className={styles.clueRow}>
-                            {options.map(o => {
-                              const chosen =
-                                clue !== null &&
-                                ('color' in clue
-                                  ? o.key === clue.color
-                                  : o.key === String(clue.value))
-                              const label =
-                                'color' in o.choice
-                                  ? colorName(o.choice.color)
-                                  : t('containmentprotocol.valueN', { n: o.choice.value })
-                              return (
-                                <button
-                                  key={o.key}
-                                  type='button'
-                                  className={styles.clueOption}
-                                  data-color={'color' in o.choice ? o.choice.color : undefined}
-                                  aria-pressed={chosen}
-                                  disabled={o.touched.length === 0 || pending}
-                                  title={
-                                    o.touched.length === 0
-                                      ? t('containmentprotocol.clueTouchesNothing')
-                                      : undefined
-                                  }
-                                  onClick={() => setClue(chosen ? null : o.choice)}
-                                  {...testId(`cp-clue-${o.key}`)}
-                                >
-                                  {label}
-                                </button>
-                              )
-                            })}
+                          <div className={styles.clueRow} {...testId('cp-clue-colors')}>
+                            {options.filter(o => 'color' in o.choice).map(clueOption)}
+                          </div>
+                          <div className={styles.clueRow} {...testId('cp-clue-values')}>
+                            {options.filter(o => 'value' in o.choice).map(clueOption)}
                           </div>
                           <button
                             type='button'
