@@ -33,7 +33,7 @@ import { useSettingsStore } from '../stores/settingsStore'
 import { useSocketStore } from '../stores/socketStore'
 import { useAppStore } from '../stores/store'
 import { GatewayNotices } from '../ui/GatewayNotices'
-import { NotepadDock } from '../ui/notepad'
+import { closeNotepad, NotepadDock } from '../ui/notepad'
 import { ToastProvider } from '../ui/Toast'
 import { VersionBadge } from '../ui/VersionBadge'
 
@@ -110,6 +110,8 @@ function RootComponent() {
   useEffect(() => {
     if (!player) {
       disconnectGateway()
+      // No navbar toggle without a player: the note stays, the panel closes.
+      closeNotepad()
     }
   }, [player, disconnectGateway])
 

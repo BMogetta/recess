@@ -1,4 +1,4 @@
-import { createContext, type ReactNode, useContext, useEffect } from 'react'
+import { createContext, type ReactNode, useContext, useLayoutEffect } from 'react'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import styles from './Notepad.module.css'
 import { NotepadPanel } from './NotepadPanel'
@@ -25,7 +25,8 @@ export function NotepadDock({ children }: { children: ReactNode }) {
   const overridden = useNotepad(s => s.innerDocks > 0)
   const dockOnly = useMediaQuery(DOCK_ONLY)
 
-  useEffect(() => (nested ? registerInnerDock() : undefined), [nested])
+  // Before paint, so the root dock never shows a second panel for a frame.
+  useLayoutEffect(() => (nested ? registerInnerDock() : undefined), [nested])
 
   const floating = mode === 'floating' && !dockOnly
   const docked = open && !floating && (nested || !overridden)

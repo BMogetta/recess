@@ -133,8 +133,8 @@
 }
 
 /* Tablets and phones: a strip above the page, so a game's hand keeps the
-   bottom edge and the page keeps the full width. It sticks under the navbar
-   while a long page scrolls, over the content that passes below it. */
+   bottom edge and the page keeps the full width. It sticks just below the
+   navbar while a long page scrolls, over the content that passes under it. */
 @media (max-width: 768px) {
   .dock {
     flex-direction: column;

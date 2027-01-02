@@ -43,6 +43,8 @@ function FloatingNotepad() {
     }),
     minSize: NOTEPAD_MIN_SIZE,
     resizable: true,
+    // A click on the title (it focuses the field) stays a click.
+    dragThreshold: 4,
   })
   const { x, y, width, height } = win.rect
   return (
@@ -139,7 +141,7 @@ function NotepadBody({ floating, canFloat, win, style }: BodyProps) {
             title={floating ? t('notepad.pinTitle') : t('notepad.floatTitle')}
             {...testId('notepad-mode')}
           >
-            <Icon name={floating ? 'pin' : 'unpin'} />
+            <Icon name={floating ? 'unpin' : 'pin'} />
           </button>
         )}
         <button

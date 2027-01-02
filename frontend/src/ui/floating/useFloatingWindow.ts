@@ -44,6 +44,7 @@ export interface FloatingWindow {
     onPointerMove: (e: PointerEvent<HTMLElement>) => void
     onPointerUp: (e: PointerEvent<HTMLElement>) => void
     onPointerCancel: (e: PointerEvent<HTMLElement>) => void
+    onLostPointerCapture: (e: PointerEvent<HTMLElement>) => void
     onKeyDown: (e: KeyboardEvent<HTMLElement>) => void
   }
   /** Spread on a resize grip for one edge. */
@@ -52,6 +53,7 @@ export interface FloatingWindow {
     onPointerMove: (e: PointerEvent<HTMLElement>) => void
     onPointerUp: (e: PointerEvent<HTMLElement>) => void
     onPointerCancel: (e: PointerEvent<HTMLElement>) => void
+    onLostPointerCapture: (e: PointerEvent<HTMLElement>) => void
   }
   /**
    * True once after a press that dragged: a handle that is a button calls
@@ -134,21 +136,26 @@ export function useFloatingWindow({
     return () => window.removeEventListener('resize', onResize)
   }, [setRect])
 
-  const begin = useCallback((kind: Gesture['kind'], e: PointerEvent<HTMLElement>) => {
-    if (e.button !== 0 || (kind === 'move' && startsOnControl(e))) return
-    // No text selection or native touch scrolling while dragging.
-    e.preventDefault()
-    dragged.current = false
-    gesture.current = {
-      pointerId: e.pointerId,
-      kind,
-      startX: e.clientX,
-      startY: e.clientY,
-      start: rectRef.current,
-      active: false,
-    }
-    e.currentTarget.setPointerCapture?.(e.pointerId)
-  }, [])
+  const begin = useCallback(
+    (kind: Gesture['kind'], e: PointerEvent<HTMLElement>) => {
+      if (e.button !== 0 || (kind === 'move' && startsOnControl(e))) return
+      // No text selection or native touch scrolling while dragging.
+      e.preventDefault()
+      dragged.current = false
+      gesture.current = {
+        pointerId: e.pointerId,
+        kind,
+        startX: e.clientX,
+        startY: e.clientY,
+        start: rectRef.current,
+        active: false,
+      }
+      // Captured only once the press becomes a drag (below), so a click on a
+      // label in the handle still reaches it.
+      if (kind !== 'move' || dragThreshold === 0) e.currentTarget.setPointerCapture?.(e.pointerId)
+    },
+    [dragThreshold],
+  )
 
   const onPointerMove = useCallback(
     (e: PointerEvent<HTMLElement>) => {
@@ -161,6 +168,7 @@ export function useFloatingWindow({
         if (Math.hypot(dx, dy) < threshold) return
         g.active = true
         setDragging(true)
+        e.currentTarget.setPointerCapture?.(e.pointerId)
       }
       const viewport = readViewport()
       setRect(
@@ -177,7 +185,9 @@ export function useFloatingWindow({
       const g = gesture.current
       if (!g || g.pointerId !== e.pointerId) return
       gesture.current = null
-      e.currentTarget.releasePointerCapture?.(e.pointerId)
+      if (e.currentTarget.hasPointerCapture?.(e.pointerId)) {
+        e.currentTarget.releasePointerCapture(e.pointerId)
+      }
       if (!g.active) return
       dragged.current = true
       setDragging(false)
@@ -216,6 +226,7 @@ export function useFloatingWindow({
       onPointerMove,
       onPointerUp: onPointerEnd,
       onPointerCancel: onPointerEnd,
+      onLostPointerCapture: onPointerEnd,
       onKeyDown,
     },
     resizeProps: edge => ({
@@ -223,6 +234,7 @@ export function useFloatingWindow({
       onPointerMove,
       onPointerUp: onPointerEnd,
       onPointerCancel: onPointerEnd,
+      onLostPointerCapture: onPointerEnd,
     }),
     consumeDrag,
   }

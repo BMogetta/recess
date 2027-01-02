@@ -84,7 +84,10 @@ next move and Opponents react tools) lives in `PreviewControls`
 (`src/features/devtools/`), a floating button at `--z-devtools` (above
 modals and toasts) that opens a small panel. The button is dragged with the
 pointer or moved with the arrow keys, stays inside the viewport, and keeps
-its position and whether the panel is open in localStorage. A game renders
+its position and whether the panel is open in localStorage. Escape closes the
+panel (it is an Escape stack layer). While a scenario shows a modal dialog,
+the dialog's focus trap keeps keyboard focus inside it, so the controls are
+reached with the pointer there. A game renders
 below a stand-in of the app header with the same box, so it gets the height
 it has in a real session. The URL holds the selection (`game`, `scenario`,
 `theme`, `lang`; `page`, `room`, `lobby` on `/dev/preview`).

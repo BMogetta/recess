@@ -18,6 +18,7 @@ import type {
 } from '@/games/registry'
 import { GAME_CARD_GALLERIES, GAME_RENDERERS } from '@/games/registry'
 import type { QuickReactionKind } from '@/lib/schema-generated.zod'
+import { useAppStore } from '@/stores/store'
 import { NotepadButton, NotepadDock } from '@/ui/notepad'
 import {
   QUICK_REACTIONS,
@@ -127,6 +128,13 @@ export function GamesPreview({ game, scenario, theme, lang, onChange }: Props) {
   const [resetKey, setResetKey] = useState(0)
   const [rejectNext, setRejectNext] = useState(false)
   const [reactSignal, setReactSignal] = useState(0)
+  // A new scenario or a reset starts from a clean fixture: nothing armed.
+  const stageKey = `${game}-${scenario}-${resetKey}`
+  const [armedFor, setArmedFor] = useState(stageKey)
+  if (armedFor !== stageKey) {
+    setArmedFor(stageKey)
+    setRejectNext(false)
+  }
 
   return (
     <div className={styles.root} {...testId('games-preview')}>
@@ -221,7 +229,7 @@ export function GamesPreview({ game, scenario, theme, lang, onChange }: Props) {
               one on the game page. */}
           <NotepadDock>
             <GameStage
-              key={`${game}-${scenario}-${resetKey}`}
+              key={stageKey}
               game={game}
               scenario={scenario}
               rejectNext={rejectNext}
@@ -256,6 +264,10 @@ function usePreviewLang(lang: PreviewLang | undefined) {
  * toggle is the real one; the other buttons need a signed-in player.
  */
 function AppHeaderStandIn() {
+  // A signed-in developer already has the real header (and its notepad
+  // toggle) above the preview: a second one would take height twice.
+  const signedIn = useAppStore(s => s.player !== null)
+  if (signedIn) return null
   return (
     <header className={headerStyles.header} {...testId('preview-app-header')}>
       <span className={headerStyles.logo}>
@@ -395,10 +407,14 @@ function GameStage({
   }
 
   // The Opponents react tool: every opponent reacts at once.
+  const reactedTo = useRef(reactSignal)
   const players = fixture.players
   const localPlayerId = fixture.localPlayerId
   useEffect(() => {
-    if (reactSignal === 0) return
+    // Only a press of the tool reacts, not the signal a remounted stage
+    // (reset, new scenario) finds already above zero.
+    if (reactSignal === reactedTo.current) return
+    reactedTo.current = reactSignal
     setReactions(prev => {
       const next = new Map(prev)
       players

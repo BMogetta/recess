@@ -92,6 +92,14 @@ describe('GamesPreview', () => {
     expect(screen.getByRole('button', { name: 'Cell 4: X' })).toBeInTheDocument()
   })
 
+  it('disarms Reject next move on reset', () => {
+    render(<GamesPreview game='tictactoe' scenario='start' theme='dark' onChange={vi.fn()} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Preview controls' }))
+    fireEvent.click(screen.getByTestId('preview-reject-next'))
+    fireEvent.click(screen.getByTestId('preview-reset'))
+    expect(screen.getByTestId('preview-reject-next')).toHaveAttribute('aria-pressed', 'false')
+  })
+
   it('applies a local TicTacToe move through the preview reducer', () => {
     render(<GamesPreview game='tictactoe' scenario='start' theme='dark' onChange={vi.fn()} />)
     fireEvent.click(screen.getByRole('button', { name: 'Cell 4' }))

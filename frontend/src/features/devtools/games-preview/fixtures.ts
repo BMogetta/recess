@@ -424,7 +424,7 @@ const COMMON_SCENARIOS: readonly CommonScenario[] = [
   'spectator',
 ]
 
-/** Scenarios each game offers in the preview toolbar. */
+/** Scenarios each game offers in the preview controls. */
 export const GAME_SCENARIOS: Record<PreviewGame, readonly PreviewScenario[]> = {
   rootaccess: [...COMMON_SCENARIOS, 'roundEnd'],
   tictactoe: COMMON_SCENARIOS,

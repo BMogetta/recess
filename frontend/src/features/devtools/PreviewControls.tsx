@@ -1,5 +1,6 @@
 import { type ReactNode, useId, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { useEscapeLayer } from '@/ui/escapeStack'
 import {
   loadStored,
   placePanel,
@@ -72,25 +73,33 @@ export function PreviewControls({ children }: { children: ReactNode }) {
         <Icon name='controls' />
       </button>
       {open && (
-        <section
-          id={panelId}
-          className={styles.panel}
-          aria-label='Preview controls'
-          style={{
-            left: placement.x,
-            width: placement.width,
-            top: placement.top,
-            bottom: placement.bottom,
-            maxHeight: placement.maxHeight,
-          }}
-          {...testId('preview-controls')}
-        >
-          {children}
-        </section>
+        <ControlsPanel onEscape={() => setOpen(false)}>
+          <section
+            id={panelId}
+            className={styles.panel}
+            aria-label='Preview controls'
+            style={{
+              left: placement.x,
+              width: placement.width,
+              top: placement.top,
+              bottom: placement.bottom,
+              maxHeight: placement.maxHeight,
+            }}
+            {...testId('preview-controls')}
+          >
+            {children}
+          </section>
+        </ControlsPanel>
       )}
     </>,
     document.body,
   )
+}
+
+/** Closes the open panel on Escape, as the topmost overlay layer. */
+function ControlsPanel({ onEscape, children }: { onEscape: () => void; children: ReactNode }) {
+  useEscapeLayer(onEscape)
+  return children
 }
 
 /** One labelled row of the preview controls panel. */
