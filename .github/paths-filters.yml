@@ -299,6 +299,7 @@ compose:
   - 'infra/**'
   - 'Makefile'
   - 'scripts/check-compose-ports.sh'
+  - 'scripts/check-redis-restart.sh'
 
 # CI-only: the Alert rules job (scripts/check-alerts.sh): Prometheus config,
 # rule files and their promtool tests, and the Alertmanager config.
