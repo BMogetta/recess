@@ -444,8 +444,8 @@ export function Bureaucracy({
                   aria-label={t('bureaucracy.yourDesk')}
                   {...testId('bu-own-seat')}
                 >
+                  {statusBar}
                   <div className={styles.seatInfo}>
-                    {statusBar}
                     <div className={styles.plate}>
                       <SeatAnnouncement playerId={self} standalone={true} />
                       <span className={styles.playerName}>

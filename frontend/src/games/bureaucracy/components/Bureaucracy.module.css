@@ -111,6 +111,9 @@
 /* ---- Table objects -------------------------------------------------------- */
 
 .removed {
+  /* 20% larger than the other table piles, so the cards out of play read at
+     a glance. */
+  zoom: 1.2;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -387,6 +390,17 @@
   backdrop-filter: blur(6px);
 }
 
+/* Right of the hand, away from the player's own tray on the left, so a
+   notice never sits on top of it. */
+.seat > .statusBar {
+  grid-column: 3;
+  grid-row: 1;
+  align-self: end;
+  justify-self: end;
+  /* Clears the version badge in the page corner. */
+  margin-bottom: var(--space-7);
+}
+
 .statusBar[data-turn] {
   border-color: color-mix(in srgb, var(--color-interactive) 70%, var(--color-border));
 }
@@ -464,11 +478,12 @@
   .handArea {
     grid-column: 2;
   }
-  .statusBar {
+  .seat > .statusBar {
     position: absolute;
     grid-column: 1 / -1;
     bottom: calc(100% + var(--space-2));
-    left: var(--space-2);
+    left: auto;
+    right: var(--space-2);
     max-width: calc(100% - var(--space-4));
     margin: 0;
   }

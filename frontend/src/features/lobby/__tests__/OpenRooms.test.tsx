@@ -55,7 +55,15 @@ function renderRooms(view: RoomView) {
 describe('OpenRooms join', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    useAppStore.setState({ player: { id: 'me', username: 'me', role: 'player' } })
+    useAppStore.setState({
+      player: {
+        id: 'me',
+        username: 'me',
+        role: 'player',
+        is_bot: false,
+        created_at: new Date().toISOString(),
+      },
+    })
   })
 
   it('takes a seat by code before opening the room', async () => {
