@@ -14,6 +14,12 @@ set -eu
 template=/usr/local/etc/valkey/users.acl
 rendered=/tmp/valkey-users.acl
 
+# A restart reruns this script in the same container, and /tmp still holds the
+# file from the last start, owned by valkey. Root may not open it for writing
+# there: /tmp is sticky and world-writable, and the kernel's
+# fs.protected_regular (2 on most hosts) refuses O_CREAT on a file owned by
+# someone else. Unlinking is allowed, so start from no file.
+rm -f "$rendered"
 umask 077
 awk -v placeholder='>$PASSWORD' '
   /^[[:space:]]*(#|$)/ { next }

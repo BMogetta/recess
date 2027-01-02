@@ -1,4 +1,4 @@
-.PHONY: up up-app up-all up-prod up-test down build seed-test test test-one test-flags test-ui test-go patch-coverage bench-bots test-routing check-migrations migrate check-compose-ports check-alerts smoke-test check-i18n logs ps clean clean-test gen-types gen-proto gen-keys grafana-mcp-token mcp-setup setup lint version claude claude-prod
+.PHONY: up up-app up-all up-prod up-test down build seed-test test test-one test-flags test-ui test-go patch-coverage bench-bots test-routing check-migrations migrate check-compose-ports check-redis-restart check-alerts smoke-test check-i18n logs ps clean clean-test gen-types gen-proto gen-keys grafana-mcp-token mcp-setup setup lint version claude claude-prod
 
 # ── Build metadata ────────────────────────────────────────────────────────────
 
@@ -216,6 +216,11 @@ migrate:
 # images (needs Docker). CI runs it in the Alert rules job.
 check-alerts:
 	@bash scripts/check-alerts.sh
+
+# Restart the compose redis as a standalone container and check it comes back
+# (needs Docker; touches no compose project). Also part of the CI Validate Compose job.
+check-redis-restart:
+	@bash scripts/check-redis-restart.sh
 
 # Verify Traefik routes reach the correct services.
 # Requires: make up-app first.

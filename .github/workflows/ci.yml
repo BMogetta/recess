@@ -870,6 +870,10 @@ jobs:
       - name: Published ports are loopback only
         if: ${{ matrix.profile.name == 'base' }}
         run: bash scripts/check-compose-ports.sh
+      # The redis container must come back after `docker restart`.
+      - name: Redis restarts cleanly
+        if: ${{ matrix.profile.name == 'base' }}
+        run: bash scripts/check-redis-restart.sh
 
   # promtool checks the Prometheus config and rule files and runs the rule
   # unit tests (infra/prometheus-rules/tests), amtool checks the
