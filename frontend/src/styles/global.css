@@ -931,6 +931,9 @@ body::before {
   display: flex;
   flex-direction: column;
   min-height: 0;
+  /* Shares a row with the docked notepad (ui/notepad), which takes its
+     width from here. */
+  min-width: 0;
 }
 
 /* Every page ends above the floating Friends button (signed-in players only,

@@ -18,6 +18,7 @@ import type {
 } from '@/games/registry'
 import { GAME_CARD_GALLERIES, GAME_RENDERERS } from '@/games/registry'
 import type { QuickReactionKind } from '@/lib/schema-generated.zod'
+import { NotepadButton, NotepadDock } from '@/ui/notepad'
 import {
   QUICK_REACTIONS,
   ReactionPicker,
@@ -216,14 +217,18 @@ export function GamesPreview({ game, scenario, theme, lang, onChange }: Props) {
       {isGameView(game) && (
         <>
           <AppHeaderStandIn />
-          <GameStage
-            key={`${game}-${scenario}-${resetKey}`}
-            game={game}
-            scenario={scenario}
-            rejectNext={rejectNext}
-            onRejected={() => setRejectNext(false)}
-            reactSignal={reactSignal}
-          />
+          {/* Below the stand-in header, as the root dock is below the real
+              one on the game page. */}
+          <NotepadDock>
+            <GameStage
+              key={`${game}-${scenario}-${resetKey}`}
+              game={game}
+              scenario={scenario}
+              rejectNext={rejectNext}
+              onRejected={() => setRejectNext(false)}
+              reactSignal={reactSignal}
+            />
+          </NotepadDock>
         </>
       )}
     </div>
@@ -247,7 +252,8 @@ function usePreviewLang(lang: PreviewLang | undefined) {
 
 /**
  * Same box as the real AppHeader (same classes, same icon button sizes), so
- * the game below it gets the height it has in a real session.
+ * the game below it gets the height it has in a real session. The notepad
+ * toggle is the real one; the other buttons need a signed-in player.
  */
 function AppHeaderStandIn() {
   return (
@@ -258,12 +264,14 @@ function AppHeaderStandIn() {
         </span>
         <span className={headerStyles.logoText}>RECESS</span>
       </span>
-      <div className={headerStyles.actions} aria-hidden='true'>
-        <span className={headerStyles.iconBtn} />
-        <span className={headerStyles.iconBtn} />
-        <span className={headerStyles.divider} />
-        <span className={headerStyles.iconBtn} />
-        <span className={headerStyles.iconBtn} />
+      <div className={headerStyles.actions}>
+        <span className={headerStyles.iconBtn} aria-hidden='true' />
+        <span className={headerStyles.iconBtn} aria-hidden='true' />
+        <span className={headerStyles.iconBtn} aria-hidden='true' />
+        <NotepadButton className={headerStyles.iconBtn} />
+        <span className={headerStyles.iconBtn} aria-hidden='true' />
+        <span className={headerStyles.divider} aria-hidden='true' />
+        <span className={headerStyles.iconBtn} aria-hidden='true' />
       </div>
     </header>
   )

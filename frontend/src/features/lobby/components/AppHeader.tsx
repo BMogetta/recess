@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
-import { useState } from 'react'
+import { type RefObject, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { FeedbackDialog } from '@/features/feedback/FeedbackDialog'
 import { DM_INBOX_ANCHOR_ID } from '@/features/friends/components/DMInboxPanel'
@@ -16,6 +16,7 @@ import { useSettingsStore } from '@/stores/settingsStore'
 import { useAppStore } from '@/stores/store'
 import { Avatar } from '@/ui/avatar'
 import { Icon } from '@/ui/icons'
+import { NotepadButton } from '@/ui/notepad'
 import { Menu, MenuItem, MenuSeparator, menuItemClassName, usePopover } from '@/ui/popover'
 import { RulesModal } from '@/ui/RulesModal'
 import { pickRulesGame, readLastRulesGame, useRulesContextGameId } from '@/ui/rulebook/rulesGame'
@@ -27,6 +28,26 @@ import styles from './AppHeader.module.css'
 
 /** DOM id of the header bell (lets the dev page preview anchor the panel). */
 export const NOTIFICATIONS_ANCHOR_ID = 'header-notifications-btn'
+
+/**
+ * Publishes the navbar's height as `--app-header-h` on the document, so
+ * what sticks below the sticky navbar (the docked notepad) knows where.
+ */
+function usePublishHeaderHeight(ref: RefObject<HTMLElement | null>) {
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const root = document.documentElement
+    const publish = () => root.style.setProperty('--app-header-h', `${el.offsetHeight}px`)
+    publish()
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(publish)
+    observer?.observe(el)
+    return () => {
+      observer?.disconnect()
+      root.style.removeProperty('--app-header-h')
+    }
+  }, [ref])
+}
 
 interface Props {
   /** Signs out; resolves false when the session could not be ended. */
@@ -48,6 +69,8 @@ export function AppHeader({ onLogout }: Props) {
   // or room) wins over the last one viewed this session.
   const rulesContextGameId = useRulesContextGameId()
   const toast = useToast()
+  const headerRef = useRef<HTMLElement | null>(null)
+  usePublishHeaderHeight(headerRef)
 
   async function handleLogout() {
     if (!(await onLogout())) toast.showWarning(t('auth.logoutFailed'))
@@ -77,7 +100,11 @@ export function AppHeader({ onLogout }: Props) {
 
   return (
     <>
-      <header className={styles.header} data-friends-entry={friendsInHeader ? 'header' : undefined}>
+      <header
+        ref={headerRef}
+        className={styles.header}
+        data-friends-entry={friendsInHeader ? 'header' : undefined}
+      >
         <Link to='/' className={styles.logo}>
           <span className={styles.logoIcon}>♟</span>
           <span className={styles.logoText}>RECESS</span>
@@ -162,6 +189,9 @@ export function AppHeader({ onLogout }: Props) {
               )}
             </button>
           )}
+
+          {/* Private notepad */}
+          <NotepadButton className={styles.iconBtn} />
 
           {/* Settings gear */}
           <button

@@ -79,12 +79,14 @@ interface Gesture {
 }
 
 // Presses on a control inside the handle (the close button of a title bar)
-// are that control's, not a drag.
+// are that control's, not a drag, unless the control is itself marked as a
+// drag handle (`data-floating-handle`: a grip button that takes the keys).
 const CONTROLS = 'button, a, input, textarea, select, [role="button"]'
 
 function startsOnControl(e: PointerEvent<HTMLElement>): boolean {
   const control = (e.target as Element).closest?.(CONTROLS)
-  return !!control && control !== e.currentTarget && e.currentTarget.contains(control)
+  if (!control || control === e.currentTarget || !e.currentTarget.contains(control)) return false
+  return !control.hasAttribute('data-floating-handle')
 }
 
 /**

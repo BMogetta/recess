@@ -2008,7 +2008,7 @@
       "chat": "Open or close your messages",
       "friends": "Open or close the friends list",
       "settings": "Open settings",
-      "notepad": "Open or close your notes (in a game)"
+      "notepad": "Open or close your notes"
     }
   },
   "errors": {
@@ -2214,11 +2214,15 @@
   "notepad": {
     "title": "Notes",
     "open": "Notes",
+    "openWithText": "Notes (has text)",
     "openTitle": "Notes ({{keys}})",
     "close": "Close notes",
+    "pin": "Pin notes to the side",
+    "pinTitle": "Pin to the side",
+    "floatTitle": "Unpin: float in a window",
+    "move": "Move notes window: arrow keys move it, Shift + arrow keys resize it",
     "placeholder": "Cards seen, guesses, plans...",
-    "privateHint": "Only on this device: nobody else sees these notes. They are cleared when the game ends.",
-    "endedHint": "The game is over: these notes are no longer kept and go away when you leave."
+    "privateHint": "Kept only on this device: nobody else sees these notes."
   },
   "gameSettings": {
     "title": "Game settings",

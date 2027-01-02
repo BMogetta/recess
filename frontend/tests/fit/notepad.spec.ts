@@ -1,10 +1,11 @@
 import { expect, type Page, test } from '@playwright/test'
 import { waitForSettled } from './settle'
 
-// The private table notepad takes layout space beside the table (a column on
-// wide screens, a strip above it on narrow ones), so opening it must shrink
-// the table instead of covering the board or the own hand, and the page
-// still must not scroll.
+// The private notepad, docked, takes layout space beside the page (a column
+// on wide screens, a strip above it on narrow ones), so opening it on the
+// game screen must shrink the table instead of covering the board or the own
+// hand, and the page still must not scroll. Floating, it leaves the layout
+// alone and stays inside the viewport.
 
 const GAMES: Record<string, string> = {
   borderwatch: 'mid',
@@ -94,4 +95,72 @@ for (const [game, scenario] of Object.entries(GAMES)) {
       }
     })
   }
+}
+
+test('floating notepad leaves the layout alone and stays inside the viewport', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await page.goto('/dev/games?game=rootaccess&scenario=mid&theme=dark')
+  await page.getByTestId('gv-board').waitFor()
+  await waitForSettled(page)
+  const before = (await measure(page)).board
+  await page.getByTestId('notepad-btn').click()
+  await page.getByTestId('notepad-mode').click()
+  await expect(page.getByTestId('notepad')).toHaveAttribute('data-mode', 'floating')
+  await waitForSettled(page)
+  const m = await measure(page)
+  expect(m.board, 'the board keeps its box').toEqual(before)
+  expect(m.notepad && onScreen(m.notepad, m.innerHeight)).toBe(true)
+  expect(m.notepad?.right ?? 0).toBeLessThanOrEqual(m.innerWidth)
+
+  // Dragged past the edge, then the window shrinks: it stays inside.
+  const head = page.getByTestId('notepad-head')
+  const box = await head.boundingBox()
+  if (!box) throw new Error('no notepad head')
+  await page.mouse.move(box.x + 60, box.y + box.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(box.x + 2000, box.y + 2000, { steps: 6 })
+  await page.mouse.up()
+  await page.setViewportSize({ width: 800, height: 600 })
+  await waitForSettled(page)
+  const after = await measure(page)
+  expect(after.notepad?.left ?? -1).toBeGreaterThanOrEqual(0)
+  expect(after.notepad?.right ?? 9999).toBeLessThanOrEqual(after.innerWidth)
+  expect(after.notepad?.bottom ?? 9999).toBeLessThanOrEqual(after.innerHeight)
+})
+
+for (const [width, height] of [
+  [1280, 800],
+  [768, 1024],
+  [390, 844],
+] as const) {
+  test(`docked notepad takes layout space on the lobby at ${width}x${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height })
+    await page.goto('/dev/preview?page=lobby&theme=dark&lang=en')
+    await page.getByTestId('leaderboard-table').waitFor()
+    await page.getByTestId('notepad-btn').click()
+    await page.getByTestId('notepad').waitFor()
+    await waitForSettled(page)
+    const m = await page.evaluate(() => {
+      const r = (sel: string) => {
+        const el = document.querySelector(sel)
+        if (!el) return null
+        const b = el.getBoundingClientRect()
+        return { left: b.left, top: b.top, right: b.right, bottom: b.bottom, height: b.height }
+      }
+      return {
+        notepad: r('[data-testid="notepad"]'),
+        main: r('.app-main'),
+        header: r('header'),
+        scrollWidth: document.documentElement.scrollWidth,
+        innerWidth: window.innerWidth,
+        innerHeight: window.innerHeight,
+      }
+    })
+    expect(m.scrollWidth, 'page scrolls horizontally').toBeLessThanOrEqual(m.innerWidth)
+    expect(m.notepad && m.main && m.header).toBeTruthy()
+    if (!m.notepad || !m.main || !m.header) return
+    expect(overlaps(m.notepad, m.main), 'notepad covers the page').toBe(false)
+    expect(m.notepad.top, 'notepad below the navbar').toBeGreaterThanOrEqual(m.header.bottom - 1)
+    expect(onScreen(m.notepad, m.innerHeight), 'notepad on screen').toBe(true)
+  })
 }

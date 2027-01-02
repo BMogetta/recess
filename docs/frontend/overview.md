@@ -30,7 +30,7 @@ frontend/src/
   games/              # pluggable game renderers
   stores/             # Zustand stores (split by domain)
   lib/                # API layer, i18n, schema validation
-  ui/                 # shared UI components (cards kit, avatar, popover, stage, emoji, gif, reactions, notepad)
+  ui/                 # shared UI components (cards kit, avatar, popover, stage, emoji, gif, reactions, notepad, floating)
   styles/             # global.css (design tokens, themes, utilities)
   utils/              # helpers (testId, etc.)
   locales/            # translation files (en.json, es.json)
@@ -204,128 +204,52 @@ until both lists have loaded (a failed list is refetched every 15 s). Spectators
 Reactions have no sound. The `/dev/games` preview controls have an
 "Opponents react" tool to preview the bubbles.
 
-### Table notepad
+### Notepad
 
-A private notepad for the player's own notes during a game (cards seen,
-guesses). Nothing is written into it automatically. The game top bar has a
-notepad toggle (`NotepadButton`, `src/features/game/components/`) and the
-rebindable `global.notepad` key (`N` by default) toggles it too; the game
-screen registers that key, so it does nothing elsewhere. The state lives in
-`useTableNotepad` and the panel in `NotepadRow` (`src/ui/notepad/`), shared
-by every game without touching the renderers.
+A private notepad for the player's own notes (cards seen, guesses, plans),
+at hand on every page. Nothing is written into it automatically. The navbar
+has its toggle (`NotepadButton`, `src/ui/notepad/`), which also registers
+the rebindable `global.notepad` key (`N` by default), so the key works on
+every page with the navbar. The toggle carries `aria-expanded` and
+`aria-controls`, and a dot (a ringed circle on its corner, and "has text" in
+its accessible name) while the note has text. State lives in the `useNotepad`
+store; the root layout wraps every page in `NotepadDock`, which renders the
+open panel.
 
-- Storage: free text in `localStorage` under `recess:notepad:<sessionId>`,
-  every access in try/catch (without storage the notes last for the page's
-  lifetime). Notes survive a reload of the same session and are never sent to
-  the server or to other players.
-- End of the session: the stored entry is removed as soon as the game is over
-  (or the session loads already finished). The text stays in the open panel
-  until the player leaves the page, with a hint that it is no longer kept.
-  Entries untouched for seven days are pruned on the next game screen, for a
-  session that ended while the tab was closed. A rematch is a new session,
-  so it starts with empty notes.
-- Layout: the panel takes layout space instead of floating over the table, so
-  `GameTable` shrinks and the notepad never covers the board or the hand: a
-  column on the right of the table on wide screens and a strip between the top
-  bar and the table at 768px and below. `tests/fit/notepad.spec.ts` checks that
-  at desktop, tablet and phone sizes for every game.
+- Storage: one global note in `localStorage` (`recess:notes`), plus the mode
+  (`recess:notes:mode`) and the floating window's position and size
+  (`recess:notes:window`), every access in try/catch (without storage the
+  note lasts for the page's lifetime). It survives the end of a game and
+  reloads, and is never sent to the server or to other players. Whether it is
+  open is not stored; it stays open across page navigation. The first load
+  drops the entries the old per-session notepad left (`recess:notepad:*`).
+- Pinned (the default): the panel takes layout space, a column on the right
+  of the page on wide screens, sticky below the navbar on pages that scroll
+  (AppHeader publishes its height as `--app-header-h`), and a strip between
+  the navbar and the page at 768px and below. On the game screen the
+  `GameTable` shrinks to make room, so the notepad never covers the board or
+  the hand. The dev games preview nests a second `NotepadDock` below its
+  stand-in header, which takes the docked panel over while mounted, so the
+  column sits where it does on the real game page.
+- Floating: a window over the page at `--z-floating-window` (above the table
+  and the navbar, below popovers, modals and toasts), always opaque, moved by
+  dragging its title bar and resized from its right edge, bottom edge or
+  corner (`useFloatingWindow` and `FloatingResizeHandles`, `src/ui/floating/`,
+  with the geometry in the unit-tested `floatingMath.ts`). With focus on its
+  move handle, arrow keys move it and Shift + arrows resize it. It is clamped
+  to the viewport (and moved back inside when the browser window shrinks),
+  with a minimum size of 240 by 200 pixels. Below 768px there is no floating
+  mode: the notepad always docks and the mode toggle is hidden.
+- The pin toggle in the panel header (`aria-pressed` while pinned) switches
+  the mode and keeps focus on the toggle in the moved panel. Closing sends it
+  back to the navbar; reopening restores the last mode, position and size.
 - Behaviour: opening moves focus into the text field (not on touch screens,
-  where that would raise the keyboard over the hand). Escape with focus inside
-  or the close button closes it and returns focus to the toggle, which carries
-  `aria-expanded` and `aria-controls`. It is not an Escape stack layer: it
-  sits beside the table, so a game's own Escape keeps working. The panel stays
-  open while the player plays; a pause closes it.
-
-The hand sort setting (`hand_sort`) maps a card game id to how the player's
-own hand is sorted (`drawn`, `value`, `suit` or `type`; each game offers only
-the sorts that fit it). `useHandOrder` in `src/ui/cards/` reads and saves it
-from the sort menu above the hand; a drag or keyboard reorder is per table and
-never stored.
-
-Per-game settings live in one player setting, `game_settings` (game id to
-setting key to value), so they follow the player across devices. The registry
-is `GAME_SETTINGS` in `src/lib/gameSettings.ts`: each setting declares its
-type, its default and its locale keys, and a missing game or key reads as that
-default, which is the behaviour before the setting existed. They show in two
-places without further work: Settings > Games (one group per game) and the
-game settings button in the game's top bar (`GameSettingsButton`, a popover
-with the same switches, shown only for games that have settings). A game reads
-a value with `useGameSettingValue(gameId, key)`; the UI saves one with
-`useGameSetting`, which goes through the same optimistic, cached and debounced
-save as every other player setting. To add a setting: add its key to the
-game's block of `game_settings` in `shared/schemas/defs/player_setting_map.json`
-(a new game needs its block too) and run `make gen-types`, declare it in
-`GAME_SETTINGS` with its en and es strings, then read it in the game. Only
-settings about how the player operates the table belong there, never ones that
-change game rules. The first one is Root Access `play_without_confirmation`:
-off by default, which keeps the Play button (or the confirm key) as the last
-step; on, a play is sent as soon as it is complete, that is when the card is
-picked (no target), when the seat is picked (a card with a target) or when the
-guess is chosen (Ping). Cards the hand blocks are never sent.
-
-The friends entry setting (`friends_entry`: `floating` by default, or
-`header`) picks where friends open from. `FriendsLayer`
-(`src/features/friends/components/FriendsLayer.tsx`, mounted by the root
-layout) renders the floating button at the bottom left and the friends panel;
-with `header`, `AppHeader` renders a friends icon button between the messages
-envelope and the settings gear instead, with the pending request count as its
-badge and its accessible name from content like the bell and the envelope.
-Only one entry renders at a time. Both toggle `friendsOpen` in the app store
-and share the `friends-entry-btn` DOM id the panel anchors to, so the panel
-is the same whichever entry opens it: it opens upward from the floating
-button and downward from the header. Switching the setting moves the entry
-at once and closes an open panel, since its anchor is gone. At 640px and
-below, header placement tightens the header icon gaps and visually hides the
-RECESS wordmark so the row still fits a 320px phone.
-
-Every signed-in page keeps clear of the floating button: the app shell's
-content area (`.app-main[data-friends-clear]`, set while a player is signed in)
-ends with a bottom strip of `--friends-clear` (global.css, derived from the
-`--friends-btn-offset` and `--friends-btn-height` tokens that the button itself
-uses), so what scrolls never ends under it. The game table is the exception: it
-has its own layout and the button floats over the felt. The room scrolls inside
-the shell (`.app-shell:has([data-room-page])` fits the shell to the viewport)
-and so ends above the same strip. With `friends_entry` set to `header`
-(`data-friends-entry="header"` on `<html>`) `--friends-clear` is zero and
-nothing is reserved. A new page needs nothing of its own; do not add per-page
-bottom padding for the button. `tests/fit/room.spec.ts` and
-`tests/fit/friends-button.spec.ts` (lobby, profile, admin at five sizes, and the
-header entry) check it.
-
-Room owners add a bot from an empty seat: the whole seat is the trigger of a
-`Menu` (`SeatBotMenu`) that lists the same bot profiles as the add-bot panel,
-and choosing one calls the same `POST /api/v1/rooms/{id}/bots` request. The
-server seats the bot at the lowest free seat, so it takes the first free seat
-whichever empty seat was clicked. The trigger is named "Add Bot" (no seat
-number, since the seat is not chosen), shows "Adding..." only on the seat that
-started the add, and every trigger is `aria-disabled` while an add is in flight;
-afterwards focus moves to the first empty seat left, else to the toolbar Add
-Bot button. The toolbar's Add Bot button and its panel stay as they are.
-
-While the panel is open it polls `GET /api/v1/players/{id}/friend-games`
-every 15 seconds (with presence). A friend in a game gets an accent presence
-dot with a ring and a "Playing <game>" line under their name; when the
-answer carries a `room_id` the row also shows a labelled Watch link, which
-closes the panel and opens `/rooms/<room_id>` (a modified click opens a new
-tab and keeps the panel). A failed refresh shows nobody as playing instead
-of keeping the last answer. The room page then joins as a
-spectator and moves to the running game, as for any spectator. The server
-decides who shows as playing and which games may be watched (see "Watching
-friends' games" in `docs/security.md`).
-
-Each friend row (`FriendItem`) shows one visible action, a chat icon button
-that opens the DM conversation. The avatar and name are a single link to the
-friend's profile, and following it closes the panel. Remove (trash icon) and
-block (blocked icon) live in the row's options menu (`more` icon, a `Menu`),
-and each opens a `ConfirmDialog` before anything is sent; the dialog renders
-inside the panel's React tree, so the panel stays open behind it.
-
-An open DM conversation (`DMConversation`, inside the inbox popover) works
-the same way: its header has the back button, the other player's avatar and
-name as one link to their profile (a plain click closes the inbox; a
-modified click opens a new tab and keeps it), and an
-options menu whose block item asks through `ConfirmDialog`. The menu is gone
-once the player is blocked, and focus moves to the back button.
+  where that would raise the keyboard). Escape with focus inside or the close
+  button closes it and returns focus to the toggle. It is not an Escape stack
+  layer, so a game's own Escape keeps working while it is open.
+  `tests/fit/notepad.spec.ts` checks the docked panel beside every game and on
+  the lobby at desktop, tablet and phone sizes, and that the floating window
+  leaves the layout alone and stays inside the viewport.
 
 ### Private reveals
 
@@ -398,7 +322,7 @@ scope (`global`, `hand`, `stage` or the game id) and i18n keys in `meta`.
 | global | Open or close messages | `C` |
 | global | Open or close the friends list | `F` |
 | global | Open settings | `,` |
-| global | Open or close the table notepad (game screen only) | `N` |
+| global | Open or close the notepad | `N` |
 | global (fixed) | Close the open dialog or panel | Escape |
 | hand | Pick the card at that position | `1` to `9` |
 | stage | Zoom in, zoom out, show the whole board | `+` or `=`, `-` or `_`, `0` |
@@ -416,7 +340,7 @@ game renderer (it activates the game's scope while mounted),
 stage keys in `BoardStage` (targeted at the board, so they fire only with
 focus inside it), help, messages and friends in `GlobalHotkeys` (root
 layout, which also renders the one `ShortcutsOverlay`), settings in
-`AppHeader`, the notepad in `useTableNotepad` (game screen). `useActionHotkeys` keeps the library default
+`AppHeader`, the notepad in its navbar toggle (`NotepadButton`). `useActionHotkeys` keeps the library default
 `ignoreInputs: 'auto'` (typing keys stay in text fields, Enter and Space on
 a focused button press it) and disables every action while a modal dialog is
 open, except `?` closing the help it opened. Keys without a rebindable action
