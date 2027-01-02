@@ -75,6 +75,8 @@ export interface CardHandProps<T> {
   size?: CardSize
   /** Maximum total fan rotation in degrees. */
   spreadAngle?: number
+  /** How far the outer cards of the fan drop, in px per squared step from the middle. */
+  arc?: number
   selectedId?: string | null
   /**
    * Multi-select: these cards render selected (lifted, aria-pressed). Each

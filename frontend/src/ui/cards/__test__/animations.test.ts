@@ -66,6 +66,14 @@ describe('fan geometry', () => {
     expect(fanPose(2, 5)).toEqual({ rotate: 0, y: 0 })
   })
 
+  it('drops the outer cards less with a flatter arc', () => {
+    const flat = fanPose(0, 11, 22, 1).y
+    expect(flat).toBeGreaterThan(0)
+    expect(flat).toBeLessThan(fanPose(0, 11, 22).y)
+    // The middle card stays put whatever the arc.
+    expect(fanPose(5, 11, 22, 1).y).toBe(0)
+  })
+
   it('fits the hand in the available width without exceeding card spacing', () => {
     expect(fanStep(5, 2000, 100)).toBe(108)
     expect(fanStep(5, 500, 100)).toBe(100)

@@ -54,6 +54,13 @@ import {
   type PlayerInfo,
 } from './types'
 
+/**
+ * A Bureaucracy hand can hold a dozen cards, so the outer ones would drop far
+ * below the table with the default arc of the fan. A flatter arc keeps them
+ * on screen.
+ */
+const HAND_ARC = 1.2
+
 interface Props {
   state: BureaucracyState
   currentPlayerId: string
@@ -470,6 +477,7 @@ export function Bureaucracy({
                         setSelected(entry && entry.id !== selected ? entry.id : null)
                       }}
                       inactive={!offering || pending}
+                      arc={HAND_ARC}
                       anchorName={handAnchor(self)}
                       emptyLabel={t('bureaucracy.handEmpty')}
                       onReorder={handOrder.reorder}
