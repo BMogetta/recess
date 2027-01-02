@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.13.0-alpha.1](https://github.com/BMogetta/recess/compare/frontend-v0.12.0-alpha.1...frontend-v0.13.0-alpha.1) (2027-01-02)
+
+
+### Features
+
+* **frontend:** make the notepad global and float the dev preview controls ([#1061](https://github.com/BMogetta/recess/issues/1061)) ([50dbb65](https://github.com/BMogetta/recess/commit/50dbb65a97829d8e2970bcc6b2152e7707a6b06c))
+
+
+### Bug Fixes
+
+* **frontend:** fix the problems found in the first two-player playtest ([#1053](https://github.com/BMogetta/recess/issues/1053)) ([fb45996](https://github.com/BMogetta/recess/commit/fb45996af00e37276414c1c2ff37fbd95ad07f34)), refs [#1047](https://github.com/BMogetta/recess/issues/1047)
+
 ## [0.12.0-alpha.1](https://github.com/BMogetta/recess/compare/frontend-v0.11.0-alpha.1...frontend-v0.12.0-alpha.1) (2027-01-01)
 
 
