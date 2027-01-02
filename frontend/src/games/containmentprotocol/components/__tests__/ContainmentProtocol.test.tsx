@@ -85,6 +85,16 @@ describe('ContainmentProtocol', () => {
     expect(onMove).toHaveBeenCalledWith({ action: 'clue', target: 'p-lin', color: 'GREEN' })
   })
 
+  it("puts a teammate's cards under the same pick button as their avatar", () => {
+    renderScenario('mid')
+    const pick = screen.getByRole('button', { name: 'Scan lin' })
+    const seat = pick.closest('[data-seat-target]')
+    expect(seat).not.toBeNull()
+    // A teammate is picked by touching their cards, not only their avatar.
+    expect(seat).toContainElement(screen.getByTestId('cp-card-12'))
+    expect(seat).toContainElement(screen.getByTestId('cp-hand-p-lin').querySelector('header'))
+  })
+
   it('plays and discards a selected own card', async () => {
     const user = userEvent.setup()
     const { onMove } = renderScenario('mid')

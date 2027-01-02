@@ -80,6 +80,14 @@
   border-color: var(--color-focus-ring);
 }
 
+/* The pick button of a teammate covers this whole block, so touching the
+   cards picks the teammate too, not only the avatar. */
+.playerBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
 .playerHeader {
   display: flex;
   flex-wrap: wrap;

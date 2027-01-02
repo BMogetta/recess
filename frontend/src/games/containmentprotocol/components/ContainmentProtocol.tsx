@@ -201,7 +201,7 @@ export function ContainmentProtocol({
                       aria-label={t('containmentprotocol.handOf', { name: name(pid) })}
                       {...testId(`cp-hand-${pid}`)}
                     >
-                      <SeatTarget playerId={pid}>
+                      <SeatTarget playerId={pid} className={styles.playerBody}>
                         <header className={styles.playerHeader}>
                           <SeatReaction playerId={pid}>
                             <Avatar
@@ -222,30 +222,30 @@ export function ContainmentProtocol({
                             )}
                           </span>
                         </header>
+                        <HandCards
+                          hand={hand}
+                          colors={state.colors}
+                          lifted={c => isTarget && preview.includes(c.id)}
+                          hinted={c => hintsOn && isPlayable(state.stacks, c.color, c.value)}
+                          renderCard={(c, i) => (
+                            <ModuleCard
+                              color={c.color}
+                              value={c.value}
+                              knowledge={c.knowledge}
+                              colors={state.colors}
+                              showKnowledge={false}
+                              highlighted={isTarget && preview.includes(c.id)}
+                              label={withHint(
+                                cardLabel(t, c, i, hand.length, colorName),
+                                hintsOn && isPlayable(state.stacks, c.color, c.value)
+                                  ? t('game.hints.playableNow')
+                                  : '',
+                              )}
+                              testIdValue={`cp-card-${c.id}`}
+                            />
+                          )}
+                        />
                       </SeatTarget>
-                      <HandCards
-                        hand={hand}
-                        colors={state.colors}
-                        lifted={c => isTarget && preview.includes(c.id)}
-                        hinted={c => hintsOn && isPlayable(state.stacks, c.color, c.value)}
-                        renderCard={(c, i) => (
-                          <ModuleCard
-                            color={c.color}
-                            value={c.value}
-                            knowledge={c.knowledge}
-                            colors={state.colors}
-                            showKnowledge={false}
-                            highlighted={isTarget && preview.includes(c.id)}
-                            label={withHint(
-                              cardLabel(t, c, i, hand.length, colorName),
-                              hintsOn && isPlayable(state.stacks, c.color, c.value)
-                                ? t('game.hints.playableNow')
-                                : '',
-                            )}
-                            testIdValue={`cp-card-${c.id}`}
-                          />
-                        )}
-                      />
                       {/* Opens over the felt under the hand, so it never pushes
                       the table down. */}
                       {isTarget && (
