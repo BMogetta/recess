@@ -267,6 +267,7 @@ export function CardHand<T>({
       data-size={size}
       data-inactive={inactive || undefined}
       data-captions={captions.length > 0 || undefined}
+      data-toolbar={(toolbar && count > 0) || undefined}
       role='group'
       aria-label={label}
       aria-describedby={onReorder && reorderHint ? hintId : undefined}

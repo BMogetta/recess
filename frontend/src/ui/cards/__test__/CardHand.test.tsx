@@ -266,6 +266,14 @@ describe('CardHand', () => {
       expect(screen.queryByRole('button', { name: 'Sort' })).not.toBeInTheDocument()
     })
 
+    it('reserves the strip for the toolbar only while it is shown', () => {
+      const { unmount } = render(<ReorderHand onReorder={vi.fn()} />)
+      expect(screen.getByTestId('card-hand')).toHaveAttribute('data-toolbar', 'true')
+      unmount()
+      render(<CardHand cards={cards} renderCard={renderCard} />)
+      expect(screen.getByTestId('card-hand')).not.toHaveAttribute('data-toolbar')
+    })
+
     it('keeps cards focusable and reorderable off-turn, but not playable', () => {
       const onReorder = vi.fn()
       const onPlay = vi.fn()

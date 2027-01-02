@@ -8,8 +8,15 @@
   justify-content: center;
   align-items: flex-end;
   width: 100%;
-  min-height: calc(var(--hand-card-h) + var(--space-6));
-  padding: var(--space-4) var(--space-4) var(--space-2);
+  min-height: calc(
+    var(--hand-card-h) +
+    var(--hand-pad-top) +
+    var(--space-2) +
+    var(--hand-toolbar-h)
+  );
+  padding: var(--hand-pad-top) var(--space-4) calc(var(--space-2) + var(--hand-toolbar-h));
+  --hand-pad-top: var(--space-4);
+  --hand-toolbar-h: 0px;
   --hand-card-h: calc(var(--card-w-md) * var(--card-ratio));
 }
 
@@ -24,7 +31,15 @@
 /* Captions hang below their card, in space the hand reserves for them, so
    they never cover a card face or whatever is docked under the hand. */
 .hand[data-captions] {
-  padding-bottom: calc(var(--space-2) + var(--space-5));
+  padding-bottom: calc(var(--space-2) + var(--space-5) + var(--hand-toolbar-h));
+}
+
+/* A strip under the cards for the toolbar, so it never covers a card or a
+   caption. The room above the cards that the toolbar used to need goes back,
+   so the hand grows by less. */
+.hand[data-toolbar] {
+  --hand-toolbar-h: var(--space-4);
+  --hand-pad-top: var(--space-2);
 }
 
 .caption {
@@ -39,17 +54,17 @@
   pointer-events: none;
 }
 
-/* Sort menu and similar controls, pinned to the hand's top corner and
-   lifted half out of it, so they clear resting cards without the hand
-   growing. Earlier in the DOM and without a z-index, so a lifted or
-   inspected card draws over them. */
+/* Sort menu and similar controls, centered against the hand's bottom edge,
+   in the strip the hand reserves (--hand-toolbar-h) under the cards and their
+   captions, like a button in the palm that holds them. Earlier in the DOM and
+   without a z-index, so a lifted or inspected card draws over them. */
 .toolbar {
   position: absolute;
-  top: 0;
-  right: var(--space-2);
+  bottom: 0;
+  left: 50%;
   display: flex;
   gap: var(--space-1);
-  transform: translateY(-60%);
+  transform: translateX(-50%);
 }
 
 .srOnly {
