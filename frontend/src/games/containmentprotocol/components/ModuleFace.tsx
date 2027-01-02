@@ -30,29 +30,40 @@ interface Props {
  */
 export function ModuleFace({ color, value, knowledge }: Props) {
   const { t } = useTranslation()
-  if (isCableColor(color) && value > 0) {
-    const record = moduleRecord(color, value)
+  // A card the clues pin down is drawn as what it is: the colour tints the
+  // sealed card, and a known colour and value together reveal the whole face.
+  const knownColors = knowledge?.colors ?? []
+  const knownColor =
+    knownColors.length === 1 && isCableColor(knownColors[0]) ? knownColors[0] : null
+  const knownValue =
+    knowledge?.value_clue || (knowledge?.values?.length === 1 ? knowledge.values[0] : 0)
+  const seenColor = isCableColor(color) && value > 0 ? color : knownColor
+  const seenValue = value > 0 ? value : knownValue
+  if (seenColor && seenValue) {
+    const record = moduleRecord(seenColor, seenValue)
     return (
       <CardFaceFrame
         className={styles.face}
         style={{ '--cp-tint': tintColor(record.art.tint) } as CSSProperties}
-        data-system={color}
+        data-system={seenColor}
         aria-hidden='true'
       >
         <BlueprintSheet>
           <WarningBand pattern={record.art.band} />
           <FitText className={styles.labelStart}>SYS-{record.letter}</FitText>
           <FitText className={styles.labelEnd}>
-            {t('containmentprotocol.cable', { color: t(`containmentprotocol.colors.${color}`) })}
+            {t('containmentprotocol.cable', {
+              color: t(`containmentprotocol.colors.${seenColor}`),
+            })}
           </FitText>
           <HazardPlacard
             className={styles.placard}
             shape={record.art.shape}
             label={record.letter}
-            value={String(value)}
+            value={String(seenValue)}
           />
-          <BuildDiagram className={styles.diagram} value={value} />
-          <FitText className={styles.footStart}>MOD-0{value}</FitText>
+          <BuildDiagram className={styles.diagram} value={seenValue} />
+          <FitText className={styles.footStart}>MOD-0{seenValue}</FitText>
           <FitText className={styles.footEnd}>
             {t('containmentprotocol.copies', { n: record.copies })}
           </FitText>
@@ -64,30 +75,41 @@ export function ModuleFace({ color, value, knowledge }: Props) {
     letter: colorLetter(c),
     tint: tintColor(SYSTEM_ART[c].tint),
   }))
+  const art = knownColor ? SYSTEM_ART[knownColor] : SEALED_ART
   return (
     <CardFaceFrame
       className={styles.face}
-      style={{ '--cp-tint': tintColor(SEALED_ART.tint) } as CSSProperties}
-      data-system='hidden'
+      style={{ '--cp-tint': tintColor(art.tint) } as CSSProperties}
+      data-system={knownColor ?? 'hidden'}
       data-touched={knowledge?.touched || undefined}
       aria-hidden='true'
     >
       <BlueprintSheet>
-        <WarningBand pattern={SEALED_ART.band} />
-        <FitText className={styles.labelStart}>SYS-?</FitText>
-        <FitText className={styles.labelEnd}>{t('containmentprotocol.unread')}</FitText>
+        <WarningBand pattern={art.band} />
+        <FitText className={styles.labelStart}>
+          SYS-{knownColor ? colorLetter(knownColor) : '?'}
+        </FitText>
+        <FitText className={styles.labelEnd}>
+          {knownColor
+            ? t('containmentprotocol.cable', {
+                color: t(`containmentprotocol.colors.${knownColor}`),
+              })
+            : t('containmentprotocol.unread')}
+        </FitText>
         <HazardPlacard
           className={styles.placard}
-          shape={SEALED_ART.shape}
-          label={t('containmentprotocol.sealed')}
-          value={knowledge?.value_clue ? String(knowledge.value_clue) : '?'}
+          shape={art.shape}
+          label={knownColor ? colorLetter(knownColor) : t('containmentprotocol.sealed')}
+          value={knownValue ? String(knownValue) : '?'}
         />
-        <ClueChips
-          className={styles.clues}
-          caption={t('containmentprotocol.clues')}
-          chips={chips}
-          possible={knowledge?.values ?? [1, 2, 3, 4, 5]}
-        />
+        {knownColor && knownValue ? null : (
+          <ClueChips
+            className={styles.clues}
+            caption={t('containmentprotocol.clues')}
+            chips={knownColor ? null : chips}
+            possible={knownValue ? null : (knowledge?.values ?? [1, 2, 3, 4, 5])}
+          />
+        )}
         <RedactionBars className={styles.redaction} />
         <FitText className={styles.footStart}>MOD-??</FitText>
         <FitText className={styles.footEnd}>{t('containmentprotocol.facesAway')}</FitText>

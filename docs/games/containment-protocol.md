@@ -113,12 +113,23 @@ Players take turns clockwise. On your turn you must perform **exactly 1** of the
 ### Score rating table (Base Mode, 0 to 25)
 | Score | Rating |
 | :---: | :--- |
-| `0-5` | Catastrophic detonation |
-| `6-10` | Critical failure: nearly every module compromised |
-| `11-15` | Partial containment |
-| `16-20` | Successful operation |
-| `21-24` | Elite defusal |
-| `25` | Perfect protocol (100% neutralized) |
+| `0-5` | Horrible (the spectators boo) |
+| `6-10` | Mediocre (scant applause) |
+| `11-15` | Honorable (it won't go down in history) |
+| `16-20` | Excellent (the crowd is delighted) |
+| `21-24` | Extraordinary (it will be etched in memory) |
+| `25` | Legendary (absolute perfection; the audience will never forget this night) |
+
+### Score rating table (Advanced Mode, 0 to 30)
+| Score | Rating |
+| :---: | :--- |
+| `0-5` | Horrible (the spectators boo) |
+| `6-10` | Mediocre (scant applause) |
+| `11-15` | Honorable (it won't go down in history) |
+| `16-20` | Excellent (the crowd is delighted) |
+| `21-24` | Extraordinary (it will be etched in memory) |
+| `25-29` | Legendary (the audience is left speechless) |
+| `30` | Divine (the stars, jealous of the show, abandon the sky) |
 
 ---
 
@@ -148,7 +159,7 @@ The rules leave no gap in card counts, clues, faults or end triggers. The implem
 
 1. **Final round length (sections 4 and 8):** the turn that draws the last card does not count. After it, exactly `N` more turns are played (one per player, in turn order), so the player who drew the last card plays once more, last.
 2. **Outcome of a finished game:** all stacks at `5` is a team **victory**; the 3rd fault is a **defeat** with score `0`; ending after the final round is **completed** with the stack total as the score (even a total of 25 cannot happen that way, since all stacks at 5 ends the game first).
-3. **Rating table in Advanced Mode (section 7):** the table only covers Base Mode. Advanced Mode reuses the same bands, with `21-29` as "Elite defusal" and only `30` as "Perfect protocol".
+3. **Rating table in Advanced Mode (section 7):** with six systems (maximum 30) the game uses its own table, above: `25-29` is "Legendary" with a different verdict and only `30` is "Divine". The Base Mode table is used whenever the maximum is 25.
 4. **Hand order and clue memory (section 5.1):** cards stay in the order they were drawn, oldest first; a new card goes to the newest end. Clue information belongs to the card, not to the slot, so it moves with the card when an older card leaves the hand.
 5. **Card identity on the wire:** every card carries a number assigned by its position in the shuffled deck, so a player can point at a card in their own hand without knowing what it is. The number says nothing about the card.
 6. **Multicolor clue memory (section 6):** a card pointed out by a color clue is known to be "that color or multicolor"; a card not pointed out is known to be neither. Two different color clues on the same card prove it multicolor.
@@ -176,7 +187,7 @@ Bot-only tables average about 19 points in Base Mode (200 fixed seeds, 2 to 5 pl
 ---
 
 ## 13. Localization
-Code, identifiers and this document use the English names. The Spanish UI shows the original theme names: Containment Protocol is "Protocolo de Contención", scan tokens are "Fichas de Escaneo", voltage faults are "Fallos de Voltaje", the Module Deck is the "Mazo de Módulos", the System Stacks are the "Sistemas", and the rating labels are "Detonación catastrófica", "Fallo crítico: casi todos los módulos comprometidos", "Contención parcial", "Operación exitosa", "Desactivación de élite" and "Protocolo perfecto (100% neutralizado)". The cable colors are Rojo, Azul, Verde, Amarillo, Blanco and Multicolor (Núcleo Óptico).
+Code, identifiers and this document use the English names. The Spanish UI shows the original theme names: Containment Protocol is "Protocolo de Contención", scan tokens are "Fichas de Escaneo", voltage faults are "Fallos de Voltaje", the Module Deck is the "Mazo de Módulos", the System Stacks are the "Sistemas", and the rating labels are "Horrible (los espectadores abuchean)", "Mediocre (escasos aplausos)", "Honorable (no pasará a la historia)", "Excelente (el público queda encantado)", "Extraordinario (quedará grabado en la memoria)" and "Legendario (perfección absoluta; el público no olvidará jamás esta noche)"; in Advanced Mode "Legendario (el público se queda sin palabras)" and "Divino (las estrellas, celosas del espectáculo, abandonan el cielo)". The cable colors are Rojo, Azul, Verde, Amarillo, Blanco and Multicolor (Núcleo Óptico).
 
 ## 14. Card art
-Lab schematic. Every card is a record (system, value) in `frontend/src/games/containmentprotocol/components/cardData.ts`, drawn on a blueprint grid: a warning band, a label row (`SYS-R`, "Red cable"), a hazard placard with the system letter and the value, a build diagram of the system's five modules filled up to the value, and a footer with the module code and its copies (3/2/2/2/1 of 10). Each system has its own placard shape and band pattern besides its hue: Red a diamond with hazard stripes, Blue a circle with ruler ticks, Green a hexagon with chevrons, Yellow a triangle with dots, White a square with a checkerboard, Multicolor an octagon with a spectrum band. A card the viewer cannot see is a dashed sealed placard showing the value clue or "?", lettered chips for the systems clues named, the values 1 to 5 with the ruled-out ones struck through, and redaction bars. The deck back is a blueprint with hazard bands and an empty sealed placard.
+Lab schematic. Every card is a record (system, value) in `frontend/src/games/containmentprotocol/components/cardData.ts`, drawn on a blueprint grid: a warning band, a label row (`SYS-R`, "Red cable"), a hazard placard with the system letter and the value, a build diagram of the system's five modules filled up to the value, and a footer with the module code and its copies (3/2/2/2/1 of 10). Each system has its own placard shape and band pattern besides its hue: Red a diamond with hazard stripes, Blue a circle with ruler ticks, Green a hexagon with chevrons, Yellow a triangle with dots, White a square with a checkerboard, Multicolor an octagon with a spectrum band. A card the viewer cannot see is a dashed sealed placard showing the value clue or "?", lettered chips for the systems clues named, the values 1 to 5 still possible (ruled-out values are not drawn, and the row is left out once the value is known), and redaction bars. When the clues pin down the system, the card is drawn in that system's tint, band and placard shape with its letter and cable name, and the chips are left out; when they pin down both system and value, the whole face is shown. Under each hand card the same knowledge appears as the possible system pips and digits, each row left out once its answer is known. The deck back is a blueprint with hazard bands and an empty sealed placard.

@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { mutes, rooms } from '@/features/room/api'
 import { CHAT_MESSAGE_MAX, sendableText } from '@/features/room/chatText'
@@ -39,6 +39,8 @@ interface Props {
 interface SystemMessage {
   id: string
   text: string
+  /** Last chat message when this one was added; it renders right after it. */
+  afterId: string | null
 }
 
 let sysId = 0
@@ -190,7 +192,8 @@ export function ChatPopover({
   })
 
   function addSystemMessage(text: string) {
-    setSystemMessages(prev => [...prev, { id: nextSysId(), text }])
+    const afterId = messages[messages.length - 1]?.message_id ?? null
+    setSystemMessages(prev => [...prev, { id: nextSysId(), text, afterId }])
   }
 
   function resolvePlayer(username: string): RoomPlayer | undefined {
@@ -318,6 +321,15 @@ export function ChatPopover({
   // Keep the newest line in view. Scrolls the list itself rather than calling
   // scrollIntoView, which would also scroll the page around a docked chat.
   // After loading earlier messages, keep the reader's place instead.
+  // System lines (command output) stay where they were written, between the
+  // chat messages, instead of piling up under every later message.
+  function systemAfter(id: string | null) {
+    return systemMessages.filter(sm => sm.afterId === id)
+  }
+  function renderSystem(sm: SystemMessage) {
+    return <SystemMessageBubble key={sm.id} text={sm.text} />
+  }
+
   const lineCount = visibleMessages.length + systemMessages.length
   const oldestId = messages[0]?.message_id
   const shownLines = useRef(-1)
@@ -365,21 +377,26 @@ export function ChatPopover({
           <p className={styles.empty}>{t('room.noMessages')}</p>
         ) : (
           <>
-            {visibleMessages.map(msg => {
+            {systemAfter(null).map(renderSystem)}
+            {messages.map(msg => {
               const sender = roomPlayers.find(p => p.id === msg.player_id)
               return (
-                <ChatMessage
-                  key={msg.message_id}
-                  msg={msg}
-                  isSelf={msg.player_id === player.id}
-                  senderUsername={sender?.username}
-                  senderAvatar={authorAvatar(msg, sender)}
-                />
+                <Fragment key={msg.message_id}>
+                  {visibleMessages.includes(msg) && (
+                    <ChatMessage
+                      msg={msg}
+                      isSelf={msg.player_id === player.id}
+                      senderUsername={sender?.username}
+                      senderAvatar={authorAvatar(msg, sender)}
+                    />
+                  )}
+                  {systemAfter(msg.message_id).map(renderSystem)}
+                </Fragment>
               )
             })}
-            {systemMessages.map(sm => (
-              <SystemMessageBubble key={sm.id} text={sm.text} />
-            ))}
+            {systemMessages
+              .filter(sm => sm.afterId !== null && !messages.some(m => m.message_id === sm.afterId))
+              .map(renderSystem)}
           </>
         )}
       </div>

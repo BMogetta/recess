@@ -1,8 +1,11 @@
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
 import { rooms } from '@/features/room/api'
+import { isSeated } from '@/features/room/seated'
+import type { RoomView } from '@/lib/api'
 import { keys } from '@/lib/queryClient'
+import { useAppStore } from '@/stores/store'
 import { testId } from '@/utils/testId'
 import styles from './OpenRooms.module.css'
 import { RoomCard } from './RoomCard'
@@ -11,6 +14,19 @@ import { RoomCardSkeleton } from './RoomCardSkeleton'
 export function OpenRooms({ disabled }: { disabled?: boolean }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
+  const qc = useQueryClient()
+  const playerId = useAppStore(s => s.player?.id)
+
+  // Navigating alone would open the room as a spectator, which the gateway
+  // refuses for rooms without spectators. Take a seat first, like the code flow.
+  const join = useMutation({
+    mutationFn: (view: RoomView) =>
+      playerId && isSeated(view, playerId) ? Promise.resolve(view) : rooms.join(view.room.code),
+    onSuccess: view => {
+      qc.invalidateQueries({ queryKey: keys.rooms() })
+      navigate({ to: '/rooms/$roomId', params: { roomId: view.room.id } })
+    },
+  })
 
   const { data, isLoading } = useQuery({
     queryKey: keys.rooms(),
@@ -42,13 +58,8 @@ export function OpenRooms({ disabled }: { disabled?: boolean }) {
             <RoomCard
               key={view.room.id}
               view={view}
-              disabled={disabled}
-              onJoin={() =>
-                navigate({
-                  to: '/rooms/$roomId',
-                  params: { roomId: view.room.id },
-                })
-              }
+              disabled={disabled || join.isPending}
+              onJoin={() => join.mutate(view)}
             />
           ))}
         </div>

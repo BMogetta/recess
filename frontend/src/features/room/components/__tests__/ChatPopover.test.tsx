@@ -185,6 +185,27 @@ describe('ChatPopover own messages', () => {
   })
 })
 
+describe('ChatPopover command output', () => {
+  beforeEach(() => {
+    Element.prototype.scrollIntoView = vi.fn()
+    sendMessage.mockReset()
+    useAppStore.setState({
+      player: { id: 'p1', username: 'alice', role: 'user' } as never,
+    })
+  })
+
+  it('keeps the /help output where it was written, before later messages', async () => {
+    const { emit } = renderChat()
+
+    send('/help')
+    const help = await screen.findByText(/\/help/)
+    emit({ type: 'chat_message', payload: liveMessage({ player_id: 'p2', content: 'later one' }) })
+    const later = await screen.findByText('later one')
+
+    expect(help.compareDocumentPosition(later) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+})
+
 describe('ChatPopover author avatars', () => {
   beforeEach(() => {
     Element.prototype.scrollIntoView = vi.fn()

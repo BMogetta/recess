@@ -85,6 +85,28 @@ describe('ContainmentProtocol', () => {
     expect(onMove).toHaveBeenCalledWith({ action: 'clue', target: 'p-lin', color: 'GREEN' })
   })
 
+  it("puts a teammate's cards under the same pick button as their avatar", () => {
+    renderScenario('mid')
+    const pick = screen.getByRole('button', { name: 'Scan lin' })
+    const seat = pick.closest('[data-seat-target]')
+    expect(seat).not.toBeNull()
+    // A teammate is picked by touching their cards, not only their avatar.
+    expect(seat).toContainElement(screen.getByTestId('cp-card-12'))
+    expect(seat).toContainElement(screen.getByTestId('cp-hand-p-lin').querySelector('header'))
+  })
+
+  it('lists the clue colors on one row and the values on another', async () => {
+    const user = userEvent.setup()
+    renderScenario('mid')
+    await user.click(screen.getByRole('button', { name: 'Scan lin' }))
+    const colors = within(screen.getByTestId('cp-clue-colors')).getAllByRole('button')
+    const values = within(screen.getByTestId('cp-clue-values')).getAllByRole('button')
+    expect(colors.length).toBeGreaterThan(0)
+    expect(values).toHaveLength(5)
+    expect(colors.every(b => b.dataset.color)).toBe(true)
+    expect(values.every(b => !b.dataset.color)).toBe(true)
+  })
+
   it('plays and discards a selected own card', async () => {
     const user = userEvent.setup()
     const { onMove } = renderScenario('mid')
@@ -139,14 +161,16 @@ describe('ContainmentProtocol', () => {
     const debrief = within(screen.getByTestId('cp-debrief'))
     expect(debrief.getByRole('heading')).toHaveTextContent('Protocol complete')
     expect(debrief.getByText('Team score 25/25')).toBeInTheDocument()
-    expect(screen.getByTestId('cp-rating')).toHaveTextContent('Perfect protocol (100% neutralized)')
+    expect(screen.getByTestId('cp-rating')).toHaveTextContent(
+      'Legendary (absolute perfection; the audience will never forget this night)',
+    )
     expect(screen.queryByTestId('cp-play')).not.toBeInTheDocument()
   })
 
   it('shows a defeat as a detonation with score 0', () => {
     renderScenario('defeat')
     expect(screen.getByTestId('cp-debrief')).toHaveAttribute('data-outcome', 'defeat')
-    expect(screen.getByTestId('cp-rating')).toHaveTextContent('Catastrophic detonation')
+    expect(screen.getByTestId('cp-rating')).toHaveTextContent('Horrible (the spectators boo)')
   })
 
   it('shows spectators every hand face down, without actions', () => {

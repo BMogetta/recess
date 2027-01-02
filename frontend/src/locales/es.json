@@ -1316,12 +1316,14 @@
       "abandoned": "La partida fue abandonada."
     },
     "rating": {
-      "catastrophic": "Detonación catastrófica",
-      "critical": "Fallo crítico: casi todos los módulos comprometidos",
-      "partial": "Contención parcial",
-      "success": "Operación exitosa",
-      "elite": "Desactivación de élite",
-      "perfect": "Protocolo perfecto (100% neutralizado)"
+      "horrible": "Horrible (los espectadores abuchean)",
+      "mediocre": "Mediocre (escasos aplausos)",
+      "honorable": "Honorable (no pasará a la historia)",
+      "excellent": "Excelente (el público queda encantado)",
+      "extraordinary": "Extraordinario (quedará grabado en la memoria)",
+      "legendary": "Legendario (perfección absoluta; el público no olvidará jamás esta noche)",
+      "legendaryAdvanced": "Legendario (el público se queda sin palabras)",
+      "divine": "Divino (las estrellas, celosas del espectáculo, abandonan el cielo)"
     },
     "rules": {
       "objective": "Objetivo",
@@ -1349,7 +1351,7 @@
       "modeBase": "Base: 5 sistemas, puntaje máximo 25.",
       "modeAdvanced": "Avanzado: suma el sistema multicolor (Núcleo Óptico, máximo 30). No se puede nombrar el multicolor; todo escaneo de color también señala las cartas multicolor.",
       "rating": "Calificación",
-      "ratingTable": "0-5 Detonación catastrófica, 6-10 Fallo crítico, 11-15 Contención parcial, 16-20 Operación exitosa, 21-24 Desactivación de élite, 25 Protocolo perfecto. Modo Avanzado: 21-29 élite, 30 perfecto."
+      "ratingTable": "0-5 Horrible, 6-10 Mediocre, 11-15 Honorable, 16-20 Excelente, 21-24 Extraordinario, 25 Legendario. Modo Avanzado (seis sistemas): 0-5 Horrible, 6-10 Mediocre, 11-15 Honorable, 16-20 Excelente, 21-24 Extraordinario, 25-29 Legendario, 30 Divino."
     },
     "cable": "Cable {{color}}",
     "copies": "{{n}} de 10",

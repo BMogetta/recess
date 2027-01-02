@@ -77,6 +77,7 @@ export function CardHand<T>({
   label = 'Your hand',
   size = 'md',
   spreadAngle = 22,
+  arc,
   selectedId = null,
   selectedIds,
   onSelect,
@@ -267,6 +268,7 @@ export function CardHand<T>({
       data-size={size}
       data-inactive={inactive || undefined}
       data-captions={captions.length > 0 || undefined}
+      data-toolbar={(toolbar && count > 0) || undefined}
       role='group'
       aria-label={label}
       aria-describedby={onReorder && reorderHint ? hintId : undefined}
@@ -295,7 +297,7 @@ export function CardHand<T>({
           // A selected card stays in its selected pose: the player already
           // chose it, and games open their action UI right above it.
           const isInspected = isHovered && !isSelected
-          const fan = fanPose(index, count, spread)
+          const fan = fanPose(index, count, spread, arc)
           const nudge = isHovered ? 0 : neighbourNudge(index, hovered, step, cardWidth)
           let pose = { x: nudge, y: fan.y, rotate: fan.rotate, scale: 1 }
           if (isInspected) {

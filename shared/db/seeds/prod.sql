@@ -11,7 +11,8 @@
 
 -- ── Game configurations (production) ─────────────────────────────────────────
 INSERT INTO game_configs (game_id, default_timeout_secs, min_timeout_secs, max_timeout_secs, timeout_penalty)
-VALUES ('tictactoe', 30, 10, 120, 'lose_game')
+VALUES ('tictactoe', 30, 10, 120, 'lose_game'),
+       ('borderwatch', 30, 10, 120, 'lose_game')
 ON CONFLICT (game_id) DO NOTHING;
 
 -- ── Owners ───────────────────────────────────────────────────────────────────
