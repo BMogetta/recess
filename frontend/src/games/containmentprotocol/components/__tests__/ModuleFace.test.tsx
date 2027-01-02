@@ -4,6 +4,7 @@ import { BuildDiagram } from '../BuildDiagram'
 import { ClueChips } from '../ClueChips'
 import { COPIES_PER_VALUE, moduleRecord, SYSTEM_ART, SYSTEM_SIZE } from '../cardData'
 import { HazardPlacard } from '../HazardPlacard'
+import { ModuleKnowledge } from '../ModuleCard'
 import { ModuleFace } from '../ModuleFace'
 import { PLACARDS } from '../placards'
 import type { CableColor } from '../types'
@@ -38,12 +39,22 @@ describe('Containment Protocol primitives', () => {
     expect(container.textContent).toBe('G4')
   })
 
-  it('strikes out the values clues ruled out and letters each chip', () => {
+  it('draws only the values still possible and letters each chip', () => {
     const { container } = render(
       <ClueChips caption='Clues' chips={[{ letter: 'R', tint: 'red' }]} possible={[2, 3]} />,
     )
-    expect(container.querySelectorAll('[data-possible="false"]')).toHaveLength(3)
-    expect(container.textContent).toContain('R')
+    const values = [...container.querySelectorAll('text')].map(n => n.textContent)
+    expect(values).toEqual(expect.arrayContaining(['R', '2', '3']))
+    expect(values).not.toContain('1')
+    expect(values).not.toContain('4')
+    expect(values).not.toContain('5')
+    expect(container.querySelector('path')).toBeNull()
+  })
+
+  it('leaves out a row whose answer is known', () => {
+    const { container } = render(<ClueChips caption='Clues' chips={null} possible={null} />)
+    expect(container.querySelector('rect')).toBeNull()
+    expect([...container.querySelectorAll('text')].map(n => n.textContent)).toEqual(['Clues'])
   })
 })
 
@@ -60,24 +71,119 @@ describe('ModuleFace', () => {
     expect(face).toHaveTextContent('2 of 10')
   })
 
-  it('seals a hidden card and shows its clues', () => {
-    const { container } = render(
-      <ModuleFace
-        color=''
-        value={0}
-        knowledge={{
-          colors: ['RED'],
-          values: [4],
-          color_clues: ['RED'],
-          value_clue: 4,
-          touched: true,
-        }}
-      />,
-    )
-    const face = container.querySelector('[data-card-face]') as HTMLElement
+  const sealedFace = (knowledge: React.ComponentProps<typeof ModuleFace>['knowledge']) =>
+    render(<ModuleFace color='' value={0} knowledge={knowledge} />).container.querySelector(
+      '[data-card-face]',
+    ) as HTMLElement
+
+  it('seals a card nothing is known about and lists what the clues allow', () => {
+    const face = sealedFace({
+      colors: ['RED', 'BLUE'],
+      values: [2, 3],
+      color_clues: ['RED'],
+      value_clue: 0,
+      touched: true,
+    })
     expect(face.dataset.system).toBe('hidden')
     expect(face).toHaveAttribute('data-touched')
-    expect(face.querySelector('[data-shape="sealed"]')?.textContent).toBe('Sealed4')
+    expect(face.querySelector('[data-shape="sealed"]')?.textContent).toBe('Sealed?')
     expect(face).toHaveTextContent('Faces away')
+    expect(face).toHaveTextContent('R')
+    expect(face).toHaveTextContent('2')
+    expect(face).toHaveTextContent('3')
+    expect(face).not.toHaveTextContent('1')
+  })
+
+  it('drops the values row once the value is named', () => {
+    const face = sealedFace({
+      colors: ['RED', 'BLUE'],
+      values: [4],
+      color_clues: [],
+      value_clue: 4,
+      touched: true,
+    })
+    expect(face.dataset.system).toBe('hidden')
+    expect(face.querySelector('[data-shape="sealed"]')?.textContent).toBe('Sealed4')
+    expect(face).not.toHaveTextContent('1')
+    expect(face).not.toHaveTextContent('5')
+  })
+
+  it('colours a card whose system is known instead of showing chips', () => {
+    const face = sealedFace({
+      colors: ['RED'],
+      values: [1, 2, 3],
+      color_clues: ['RED'],
+      value_clue: 0,
+      touched: true,
+    })
+    expect(face.dataset.system).toBe('RED')
+    expect(face.querySelector('[data-shape="diamond"]')).not.toBeNull()
+    expect(face).toHaveTextContent('SYS-R')
+    expect(face).toHaveTextContent('Red cable')
+    expect(face).toHaveTextContent('MOD-??')
+  })
+
+  it('reveals the whole face once colour and value are both known', () => {
+    const face = sealedFace({
+      colors: ['RED'],
+      values: [4],
+      color_clues: ['RED'],
+      value_clue: 4,
+      touched: true,
+    })
+    expect(face.dataset.system).toBe('RED')
+    expect(face).toHaveTextContent('MOD-04')
+    expect(face).not.toHaveTextContent('Faces away')
+  })
+})
+
+describe('ModuleKnowledge', () => {
+  const colors = ['RED', 'BLUE', 'GREEN']
+  const render_ = (knowledge: Parameters<typeof ModuleKnowledge>[0]['knowledge']) =>
+    render(<ModuleKnowledge knowledge={knowledge} colors={colors} />).container
+
+  it('lists only the colors and values still possible', () => {
+    const c = render_({
+      colors: ['RED', 'GREEN'],
+      values: [2, 5],
+      color_clues: [],
+      value_clue: 0,
+      touched: false,
+    })
+    expect(c.querySelectorAll('[data-color]')).toHaveLength(2)
+    expect(c.querySelector('[data-color="BLUE"]')).toBeNull()
+    expect(c.textContent).toBe('25')
+  })
+
+  it('leaves out the row whose answer is known', () => {
+    const c = render_({
+      colors: ['RED'],
+      values: [2, 5],
+      color_clues: ['RED'],
+      value_clue: 0,
+      touched: true,
+    })
+    expect(c.querySelector('[data-color]')).toBeNull()
+    expect(c.textContent).toBe('25')
+    const d = render_({
+      colors: ['RED', 'BLUE'],
+      values: [4],
+      color_clues: [],
+      value_clue: 4,
+      touched: true,
+    })
+    expect(d.querySelectorAll('[data-color]')).toHaveLength(2)
+    expect(d.textContent).toBe('')
+  })
+
+  it('renders nothing once both are known', () => {
+    const c = render_({
+      colors: ['RED'],
+      values: [4],
+      color_clues: ['RED'],
+      value_clue: 4,
+      touched: true,
+    })
+    expect(c.firstChild).toBeNull()
   })
 })

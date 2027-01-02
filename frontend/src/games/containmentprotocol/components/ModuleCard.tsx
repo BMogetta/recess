@@ -84,8 +84,11 @@ export function ModuleCard({
 }
 
 /**
- * What clues say about a hand card: possible colors as pips, possible values
- * as digits. Decorative; the card's accessible name carries the same facts.
+ * What clues say about a hand card: the colors and values still possible.
+ * Ruled-out options are not drawn, and a row whose answer is known is left
+ * out, because the card itself shows it (tinted by its system, or with its
+ * value on the placard). Decorative; the card's accessible name carries the
+ * same facts.
  * @package
  */
 export function ModuleKnowledge({
@@ -95,25 +98,29 @@ export function ModuleKnowledge({
   knowledge: HandCard['knowledge']
   colors: string[]
 }) {
+  const possibleColors = colors.filter(c => knowledge.colors.includes(c))
+  const possibleValues = [1, 2, 3, 4, 5].filter(v => knowledge.values.includes(v))
+  const showColors = possibleColors.length > 1
+  const showValues = possibleValues.length > 1
+  if (!showColors && !showValues) return null
   return (
     <span className={styles.knowledge} aria-hidden='true'>
-      <span className={styles.knowRow}>
-        {colors.map(c => (
-          <span
-            key={c}
-            className={styles.knowPip}
-            data-color={c}
-            data-possible={knowledge.colors.includes(c)}
-          />
-        ))}
-      </span>
-      <span className={styles.knowRow}>
-        {[1, 2, 3, 4, 5].map(v => (
-          <span key={v} className={styles.knowValue} data-possible={knowledge.values.includes(v)}>
-            {v}
-          </span>
-        ))}
-      </span>
+      {showColors && (
+        <span className={styles.knowRow}>
+          {possibleColors.map(c => (
+            <span key={c} className={styles.knowPip} data-color={c} />
+          ))}
+        </span>
+      )}
+      {showValues && (
+        <span className={styles.knowRow}>
+          {possibleValues.map(v => (
+            <span key={v} className={styles.knowValue}>
+              {v}
+            </span>
+          ))}
+        </span>
+      )}
     </span>
   )
 }

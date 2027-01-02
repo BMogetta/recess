@@ -12,17 +12,19 @@ export interface ClueChip {
 interface Props {
   /** Small caption over the chips ("Clues"). */
   caption: string
-  /** Systems named by clues. */
-  chips: readonly ClueChip[]
-  /** Values still possible; the others are struck out. */
-  possible: readonly number[]
+  /** Systems named by clues; null leaves the chip row out (the colour is known). */
+  chips: readonly ClueChip[] | null
+  /** Values still possible, the others are left out; null leaves the row out (the value is known). */
+  possible: readonly number[] | null
   className?: string
 }
 
 /**
  * What the clues say about a hidden card: a lettered chip per system a clue
- * named (an empty dashed chip when none did), and the values 1-5 with the
- * impossible ones struck out. Letters keep chips apart without colour.
+ * named (an empty dashed chip when none did), and the values 1-5 still
+ * possible. Ruled-out values are not drawn, and a row whose answer is known
+ * is left out, because the card shows it. Letters keep chips apart without
+ * colour.
  * @package
  */
 export function ClueChips({ caption, chips, possible, className }: Props) {
@@ -35,7 +37,7 @@ export function ClueChips({ caption, chips, possible, className }: Props) {
       <text className={styles.caption} x='2' y='5.5'>
         {caption}
       </text>
-      {chips.length === 0 ? (
+      {chips === null ? null : chips.length === 0 ? (
         <rect className={styles.empty} x='2' y='8' width='10' height='10' rx='1.5' />
       ) : (
         chips.map((chip, i) => (
@@ -47,18 +49,13 @@ export function ClueChips({ caption, chips, possible, className }: Props) {
           </g>
         ))
       )}
-      {BUILD_STEPS.map(v => {
-        const x = 8 + (v - 1) * 17.5
-        const ok = possible.includes(v)
-        return (
-          <g key={v} data-possible={ok}>
-            <text className={ok ? styles.value : styles.ruledOut} x={x} y='27.5'>
+      {possible === null
+        ? null
+        : BUILD_STEPS.filter(v => possible.includes(v)).map(v => (
+            <text key={v} className={styles.value} x={8 + (v - 1) * 17.5} y='27.5'>
               {v}
             </text>
-            {!ok && <path className={styles.strike} d={`M${x - 3} 27.5l6-6`} />}
-          </g>
-        )
-      })}
+          ))}
     </svg>
   )
 }

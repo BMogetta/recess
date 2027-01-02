@@ -23,14 +23,14 @@
   --cp-card-size: clamp(
     40px,
     min(
-      calc(var(--gt-card-w) * 1.15),
+      calc(var(--gt-card-w) * 1.15 * 1.15),
       calc(
         (100cqw / var(--cp-cols) - var(--space-8) - var(--space-2) * var(--cp-hand)) /
         var(--cp-hand) /
         0.71
       )
     ),
-    100px
+    115px
   );
   display: grid;
   grid-template-columns: repeat(var(--cp-cols), minmax(0, max-content));
@@ -374,12 +374,12 @@
   display: grid;
   grid-template-columns:
     minmax(0, 1fr)
-    minmax(0, calc(var(--gt-hand-card-w) * 6))
+    minmax(0, calc(var(--gt-hand-card-w) * 6 * 1.15))
     minmax(0, 1fr);
   align-items: end;
   column-gap: var(--space-3);
   /* The own hand follows the hand card size preference, like every hand. */
-  --cp-card-size: var(--gt-card-h);
+  --cp-card-size: calc(var(--gt-card-h) * 1.15);
 }
 
 /* Absolute inside its grid column, so a long status grows up over the rail

@@ -31,22 +31,9 @@
   fill: var(--color-card-face);
 }
 
-.value,
-.ruledOut {
+.value {
   font-size: 6px;
   text-anchor: middle;
-}
-
-.value {
   font-weight: 700;
   fill: var(--color-text-primary);
-}
-
-.ruledOut {
-  fill: var(--color-text-muted);
-}
-
-.strike {
-  stroke: var(--color-text-secondary);
-  stroke-width: 0.7;
 }

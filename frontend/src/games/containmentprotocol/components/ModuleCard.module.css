@@ -155,20 +155,10 @@ button.slot:focus-visible {
   );
 }
 
-.knowPip[data-possible="false"] {
-  background: transparent;
-  opacity: 0.35;
-}
-
 .knowValue {
   font-size: var(--text-2xs);
   line-height: 1;
   color: var(--color-text-primary);
-}
-
-.knowValue[data-possible="false"] {
-  color: var(--color-text-muted);
-  text-decoration: line-through;
 }
 
 /* Narrow cards (cp-slot is the card slot width, a component threshold):
