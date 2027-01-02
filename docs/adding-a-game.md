@@ -410,6 +410,10 @@ Say public declarations (a guess, a declared type, a bid: anything a player woul
 
 Show a private reveal (something only the local player learns: a card looked at, a piece lost at random) in `RevealDialog` fed by `useRevealQueue` (`frontend/src/ui/reveal/`), never only in a status line. Pass the hook the reveal the current state carries, with a `key` that stays the same while the same reveal is seen again; it captures the reveal on arrival and keeps it, one dialog at a time, until the player closes it, because servers usually drop a reveal on the next move.
 
+### 7. Move hints
+
+Decide what the game shows to every player and what only with the move hints setting, using the criterion in [games/hints/README.md](games/hints/README.md): rules, public state and the response to a card the player has already picked are always shown; bookkeeping, options before intent and one-move consequences are hints; strategy is never shown. Write the game's inventory in `docs/games/hints/<game>.md` (see [borderwatch.md](games/hints/borderwatch.md)) and read the setting only through `useHintsEnabled()`.
+
 ## Checklist
 
 Backend:
@@ -435,6 +439,7 @@ Frontend:
 - [ ] Private reveals (if any) in `RevealDialog` through `useRevealQueue`
 - [ ] Public declarations (if any) beside the seats through `SeatAnnouncements`
 - [ ] Player targets (if any) picked at the seats through `SeatTarget`, never from a name list
+- [ ] Hint inventory in `docs/games/hints/<game>.md`, with hints read through `useHintsEnabled()`
 - [ ] Layout in `GameTable` with the board in a `BoardStage`; `npm run test:fit` green with the game's scenarios added to `tests/fit/fit.spec.ts`
 - [ ] i18n entries in `src/locales/{en,es}.json` — game-specific strings under `mygame.*`, achievement strings under `achievements.{key}.*`
 - [ ] No hardcoded user-visible text in the game package (card faces, aria labels, summaries); the game is listed in `AREAS` of `src/games/__tests__/localeKeys.test.ts`, which checks that the literal keys and key-map entries it passes to `t()` exist in both locales (strict areas also reject keys built at runtime)
